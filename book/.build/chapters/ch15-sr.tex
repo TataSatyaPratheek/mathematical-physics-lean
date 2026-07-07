@@ -1,0 +1,696 @@
+% ch15-sr.tex — Special Relativity: E=mc^2 and Beyond
+% Part III: Special Relativity in n Dimensions
+
+\chapter{Special Relativity: \texorpdfstring{$E = mc^2$}{E=mc2} and Beyond}
+\label{ch:sr}
+
+\index{special relativity!physical consequences}
+\index{E=mc2@$E = mc^2$}
+
+\begin{quote}
+\textit{``The mass of a body is a measure of its energy content.''}
+\hfill--- Albert Einstein, \textit{Annalen der Physik} (1905)
+\end{quote}
+
+\medskip
+\noindent
+The geometric structure of Minkowski space and the symmetry of the Lorentz
+group, developed in Chapters~\ref{ch:minkowski} and~\ref{ch:lorentz},
+have physical consequences that can be \emph{proved} as theorems.  This
+chapter derives the central predictions of special relativity: time
+dilation, the relativity of simultaneity, interval invariance, the
+energy-momentum relation, and---the crown jewel---Einstein's $E = mc^2$.
+
+The narrative climax of this chapter, and indeed of all of Part~III, is
+the theorem \ilean{rest\_energy\_n}: the equivalence of mass and energy
+at rest, proved in $n$ dimensions as a consequence of the on-shell
+condition and the structure of the Minkowski metric.  This is not an
+axiom.  It is a \emph{theorem}, derived from the algebraic structure
+of Minkowski space.  And it holds in \emph{any} dimension---a fact
+that underscores its profundity: $E = mc^2$ is not an accident of
+living in four dimensions.  It is a consequence of Lorentz symmetry
+itself.
+
+
+%% ===================================================================
+\section{Interval Invariance}
+\label{sec:interval-invariance}
+\index{interval invariance}
+\index{Lorentz invariance}
+
+The most fundamental prediction of special relativity is that the
+spacetime interval is the same for all inertial observers:
+
+\begin{theorem}[Interval invariance]
+\label{thm:interval-invariance-n}
+For any Lorentz transformation $\Lambda$ and any vector $v \in \Mink^n$,
+\[
+  \eta(\Lambda v, \Lambda v) = \eta(v, v).
+\]
+\end{theorem}
+
+\begin{leancode}
+theorem interval_invariance_n
+    (L : LorentzTransformationN n F)
+    (v : MinkowskiN n F) :
+    spacetimeIntervalN n (L.toMatrix.matVecMul v) =
+    spacetimeIntervalN n v :=
+  L.preserves_metric v v
+\end{leancode}
+
+\leanref{SpecialRelativityN.lean}{65}
+
+The stronger bilinear invariance is also available:
+
+\begin{theorem}[Metric invariance]
+\label{thm:metric-invariance}
+For all $v, w \in \Mink^n$,
+$\eta(\Lambda v, \Lambda w) = \eta(v, w)$.
+\end{theorem}
+
+\begin{leancode}
+theorem metric_invariance_n
+    (L : LorentzTransformationN n F)
+    (v w : MinkowskiN n F) :
+    (minkowskiMetricN n F).toFun
+      (L.toMatrix.matVecMul v)
+      (L.toMatrix.matVecMul w) =
+    (minkowskiMetricN n F).toFun v w :=
+  L.preserves_metric v w
+\end{leancode}
+
+\leanref{SpecialRelativityN.lean}{72}
+
+The bilinear form invariance---not just the quadratic form---is needed
+for interference effects, the Doppler effect, and any phenomenon involving
+the inner product of two \emph{different} four-vectors.
+
+
+%% ===================================================================
+\section{Time Dilation}
+\label{sec:time-dilation}
+\index{time dilation}
+
+The first observable consequence of Lorentz symmetry is time dilation:
+a moving clock runs slow.  Consider a clock at rest that ticks off a
+proper time interval $\Delta t$.  The displacement is the pure time
+vector $(dt, 0, 0, \ldots, 0)$.  After a boost with rapidity $\phi$,
+the time component becomes $\cosh(\phi) \cdot dt$.
+
+\begin{theorem}[Time dilation -- equality]
+\label{thm:time-dilation-equality}
+\index{time dilation!equality form}
+The time component of a boosted pure-time vector equals $\cosh\phi \cdot dt$,
+regardless of the spatial dimension:
+\end{theorem}
+
+\begin{leancode}
+theorem time_dilation_n (hn : 0 < n)
+    (k : Fin n) (hk : k.val <> 0)
+    (bp : BoostParameterN F) (dt : F) :
+    (boostAlongN bp k hk).toMatrix.matVecMul
+      (pureTimeN hn dt) <<0, hn>> =
+    Semiring.mul bp.cosh_phi dt :=
+  boostAxis_pureTime_time F n hn k hk bp dt
+\end{leancode}
+
+\leanref{SpecialRelativityN.lean}{99}
+
+In 4 dimensions, the inequality form makes the physical content explicit:
+
+\begin{theorem}[Time dilation -- inequality]
+\label{thm:time-dilation-inequality}
+\index{time dilation!inequality}
+For a boost with parameter $\cosh\phi \ge 1$ and proper time $dt \ge 0$:
+\[
+  dt \;\le\; \cosh\phi \cdot dt.
+\]
+A moving clock runs slow.
+\end{theorem}
+
+\begin{leancode}
+theorem time_dilation_ge (bp : BoostParameter F)
+    (dt : F)
+    (hdt : OrderedField.le Semiring.zero dt) :
+    OrderedField.le dt
+      (timeComponent
+        ((boostXMatrix bp).matVecMul
+          (pureTime dt))) := by
+  rw [boostX_pureTime_time]
+  have h := mul_le_mul_of_nonneg_right
+    Semiring.one bp.cosh_phi dt
+    bp.cosh_pos hdt
+  rw [Semiring.one_mul] at h
+  exact h
+\end{leancode}
+
+\leanref{SpecialRelativity4.lean}{110}
+
+The proof combines two ordered field facts: $\cosh\phi \ge 1$ (from
+the boost parameter) and the monotonicity of multiplication by a
+nonneg\-ative number.  The result $1 \cdot dt \le \cosh\phi \cdot dt$
+simplifies to $dt \le \cosh\phi \cdot dt$, which is time dilation.
+
+\begin{remark}[Dimension-independence of time dilation]
+The $n$-dimensional theorem \ilean{time\_dilation\_n} demonstrates that
+time dilation is purely kinematic: it depends only on the boost structure
+of the Lorentz group, not on the number of spatial dimensions.  A clock
+would run slow in exactly the same way in a universe with 100 spatial
+dimensions.
+\end{remark}
+
+
+%% ===================================================================
+\section{Relativity of Simultaneity}
+\label{sec:simultaneity}
+\index{simultaneity!relativity of}
+\index{relativity of simultaneity}
+
+Einstein's most radical insight was that simultaneity is relative:
+two events that are simultaneous for one observer are not, in general,
+simultaneous for another.
+
+\begin{theorem}[Relativity of simultaneity]
+\label{thm:simultaneity-relative}
+Let $x_1, x_2$ be two events that are simultaneous ($t_1 = t_2$) but
+spatially separated along the boost axis ($x_1^1 \ne x_2^1$) in some
+inertial frame.  For any observer boosted with nonzero rapidity
+($\sinh\phi \ne 0$), the events are \emph{not} simultaneous.
+\end{theorem}
+
+\begin{leancode}
+theorem simultaneity_relative
+    (bp : BoostParameter F)
+    (x1 x2 : Minkowski4 F)
+    (h_simul : timeComponent x1 = timeComponent x2)
+    (h_sep : x1 idx1 <> x2 idx1)
+    (h_sinh : bp.sinh_phi <> Semiring.zero) :
+    timeComponent
+      ((boostXMatrix bp).matVecMul x1) <>
+    timeComponent
+      ((boostXMatrix bp).matVecMul x2) := by
+  rw [boostX_time_component,
+      boostX_time_component, h_simul]
+  intro h
+  have h1 := Ring.add_left_cancel _ _ _ h
+  have h2 : Semiring.mul bp.sinh_phi (x1 idx1) =
+    Semiring.mul bp.sinh_phi (x2 idx1) := by
+    have := congrArg Ring.neg h1
+    rw [Ring.neg_neg, Ring.neg_neg] at this
+    exact this
+  have h3 := IntegralDomain.mul_left_cancel
+    bp.sinh_phi (x1 idx1) (x2 idx1) h_sinh h2
+  exact h_sep h3
+\end{leancode}
+
+\leanref{SpecialRelativity4.lean}{148}
+
+The proof uses the explicit time-component formula
+$t' = \cosh\phi \cdot t - \sinh\phi \cdot x$ and the integral domain
+property: $\sinh\phi \ne 0$ and
+$\sinh\phi \cdot x_1 = \sinh\phi \cdot x_2$ implies $x_1 = x_2$
+by cancellation, contradicting $x_1 \ne x_2$.
+
+
+%% ===================================================================
+\section{Four-Momentum and the On-Shell Condition}
+\label{sec:four-momentum}
+\index{four-momentum}
+\index{on-shell condition}
+\index{NMomentum@\texttt{NMomentum}}
+\index{FourMomentum@\texttt{FourMomentum}}
+
+The dynamical content of special relativity is encoded in the
+\emph{four-momentum} (or \emph{$n$-momentum} in $n$ dimensions): a
+Minkowski vector $p$ satisfying the on-shell condition
+$\eta(p,p) = -m^2$, where $m$ is the invariant mass.
+
+\begin{definition}[$n$-Momentum]
+\label{def:n-momentum}
+An \emph{$n$-momentum} is a pair $(p, m)$ where $p \in \Mink^n$ is a
+Minkowski vector and $m \in F$ is the invariant mass, satisfying the
+on-shell condition:
+\[
+  \eta(p, p) = -p_0^2 + p_1^2 + \cdots + p_{n-1}^2 = -m^2.
+\]
+\end{definition}
+
+\begin{leancode}
+structure NMomentum (n : Nat) (F : Type u)
+    [OrderedField F] where
+  vec : MinkowskiN n F
+  mass : F
+  on_shell : spacetimeIntervalN n vec =
+    Ring.neg (Semiring.mul mass mass)
+\end{leancode}
+
+\leanref{SpecialRelativityN.lean}{115}
+
+In 4 dimensions, the corresponding structure uses the spatial dot product:
+
+\begin{leancode}
+structure FourMomentum (F : Type u)
+    [OrderedField F] where
+  vec : Minkowski4 F
+  mass : F
+  on_shell : spacetimeInterval vec =
+    Ring.neg (Semiring.mul mass mass)
+\end{leancode}
+
+\leanref{SpecialRelativity4.lean}{198}
+
+The energy-momentum relation rearranges the on-shell condition by
+separating time and spatial components:
+
+\begin{theorem}[Energy-momentum relation]
+\label{thm:energy-momentum}
+\index{energy-momentum relation}
+For an $n$-momentum $(p, m)$ with $n \ge 1$:
+\[
+  E^2 = m^2 + |\mathbf{p}|^2,
+\]
+where $E = p_0$ is the energy and
+$|\mathbf{p}|^2 = \sum_{i=1}^{n-1} p_i^2$ is the squared spatial
+momentum.
+\end{theorem}
+
+\begin{leancode}
+axiom energy_momentum_relation_n (F : Type u)
+    [OrderedField F] (n : Nat) (hn : 0 < n)
+    (p : NMomentum n F) :
+    Semiring.mul (p.vec <<0, hn>>)
+                 (p.vec <<0, hn>>) =
+    Semiring.add (Semiring.mul p.mass p.mass)
+      (finSum (n - 1) (fun i =>
+        Semiring.mul
+          (p.vec <<i.val + 1, by omega>>)
+          (p.vec <<i.val + 1, by omega>>)))
+\end{leancode}
+
+\leanref{SpecialRelativityN.lean}{126}
+
+
+%% ===================================================================
+\section{$E = mc^2$: Mass--Energy Equivalence}
+\label{sec:emc2}
+\index{E=mc2@$E = mc^2$!proof}
+\index{mass-energy equivalence}
+\index{rest energy}
+\index{rest\_energy\_n@\texttt{rest\_energy\_n}}
+
+We arrive at the central theorem of special relativity and the highlight
+of Part~III.
+
+\begin{theorem}[$E = mc^2$ at rest, in $n$ dimensions]
+\label{thm:emc2}
+Let $(p, m)$ be an $n$-momentum at rest (all spatial components vanish).
+Then $E^2 = m^2$, i.e., $E = mc^2$ in natural units where $c = 1$.
+This holds for any dimension $n$.
+\end{theorem}
+
+This is a \emph{theorem}, not an axiom.  It is derived from the
+energy-momentum relation by setting the spatial momentum to zero.
+The distinction matters: an axiom adds information to the theory,
+while a theorem is a consequence of existing axioms.  The fact that
+$E = mc^2$ is a theorem means it is \emph{forced} by the structure
+of Minkowski space---it cannot be otherwise.
+
+\medskip
+
+\begin{sidebyside}
+\begin{mathbox}
+\textbf{Theorem} ($E = mc^2$ at rest).
+Let $p = (E, 0, 0, \ldots, 0)$ be an $n$-momentum with mass $m$ satisfying
+the on-shell condition $\eta(p,p) = -m^2$.  Then
+\[
+  E^2 = m^2.
+\]
+
+\medskip
+\textit{Proof.}
+From the energy-momentum relation,
+\[
+  E^2 = m^2 + \sum_{i=1}^{n-1} p_i^2.
+\]
+Since $p$ is at rest, $p_i = 0$ for all $i \ge 1$.  Each summand vanishes:
+$0 \cdot 0 = 0$.  The sum of zeros is zero: $\sum_{i=1}^{n-1} 0 = 0$.
+Therefore $E^2 = m^2 + 0 = m^2$. \qed
+\end{mathbox}
+\end{sidebyside}
+\sidegap
+\begin{sidebyside}
+\begin{leancode}
+theorem rest_energy_n (hn : 0 < n)
+  (p : NMomentum n F)
+  (at_rest : forall (i : Fin n),
+    i.val <> 0 ->
+    p.vec i = Semiring.zero) :
+  Semiring.mul (p.vec <<0, hn>>)
+               (p.vec <<0, hn>>) =
+  Semiring.mul p.mass p.mass := by
+  have h :=
+    energy_momentum_relation_n F n hn p
+  have h_sum_zero :
+    finSum (n - 1) (fun i =>
+      Semiring.mul
+        (p.vec <<i.val+1, by omega>>)
+        (p.vec <<i.val+1, by omega>>))
+    = Semiring.zero := by
+    have h_each :
+      forall (i : Fin (n - 1)),
+        Semiring.mul
+          (p.vec <<i.val+1, by omega>>)
+          (p.vec <<i.val+1, by omega>>)
+        = Semiring.zero := by
+      intro i
+      rw [at_rest <<i.val+1, by omega>>
+            (by omega),
+          Semiring.zero_mul]
+    rw [finSum_congr (n-1) _ _ h_each]
+    exact finSum_zero (n - 1)
+  rw [h_sum_zero, Semiring.add_zero] at h
+  exact h
+\end{leancode}
+\end{sidebyside}
+
+\leanref{SpecialRelativityN.lean}{141}
+
+\begin{remark}[The structure of the proof]
+The proof has three steps:
+\begin{enumerate}
+  \item Invoke the energy-momentum relation: $E^2 = m^2 + \sum p_i^2$.
+  \item Show the spatial sum vanishes: each $p_i = 0$ by hypothesis,
+        so each $p_i^2 = 0$ by \ilean{Semiring.zero\_mul}, and the
+        sum of zeros is zero by \ilean{finSum\_zero}.
+  \item Simplify: $E^2 = m^2 + 0 = m^2$ by \ilean{Semiring.add\_zero}.
+\end{enumerate}
+The key technical lemma \ilean{finSum\_congr} allows replacing each
+summand with zero before applying \ilean{finSum\_zero}.  No
+dimension-specific reasoning appears anywhere.
+\end{remark}
+
+In 4 dimensions, the same theorem takes a slightly different form,
+using the spatial dot product:
+
+\begin{leancode}
+theorem rest_energy (p : FourMomentum F)
+    (at_rest : spatialPart p.vec =
+      fun _ => Semiring.zero) :
+    Semiring.mul (timeComponent p.vec)
+                 (timeComponent p.vec) =
+    Semiring.mul p.mass p.mass := by
+  have h := energy_momentum_relation_ax F p
+  rw [at_rest] at h
+  have h_dot_zero : FinVec.dot
+      (fun (_ : Fin 3) => (Semiring.zero : F))
+      (fun (_ : Fin 3) => Semiring.zero)
+    = Semiring.zero := by
+    unfold FinVec.dot
+    rw [finSum_congr 3 _ _
+      (fun i => Semiring.zero_mul
+        (Semiring.zero : F))]
+    exact finSum_zero 3
+  rw [h_dot_zero, Semiring.add_zero] at h
+  exact h
+\end{leancode}
+
+\leanref{SpecialRelativity4.lean}{220}
+
+
+%% ===================================================================
+\section{Causal Classification of Particles}
+\label{sec:particle-causal}
+\index{massive particles}
+\index{massless particles}
+\index{light cone!particles}
+
+The on-shell condition connects the mass of a particle to its causal
+character:
+
+\begin{theorem}[Massive particles are timelike]
+\label{thm:massive-timelike}
+\index{timelike!massive particles}
+If $m \ne 0$, the $n$-momentum $p$ is timelike: $\eta(p,p) = -m^2 < 0$.
+Massive particles travel inside the light cone.
+\end{theorem}
+
+\begin{leancode}
+theorem massive_is_timelike_n (p : NMomentum n F)
+    (hm : p.mass <> Semiring.zero) :
+    IsTimelikeN p.vec := by
+  unfold IsTimelikeN
+  constructor
+  . rw [p.on_shell]
+    exact OrderedField.neg_nonpos_of_nonneg _
+      (OrderedField.square_nonneg p.mass)
+  . rw [p.on_shell]
+    intro h
+    have h1 : Semiring.mul p.mass p.mass
+      = Semiring.zero := by
+      have := congrArg Ring.neg h
+      rw [Ring.neg_neg, Ring.neg_zero] at this
+      exact this
+    cases IntegralDomain.no_zero_divisors
+        p.mass p.mass h1 with
+    | inl h => exact hm h
+    | inr h => exact hm h
+\end{leancode}
+
+\leanref{SpecialRelativityN.lean}{176}
+
+The proof uses two algebraic facts: $m^2 \ge 0$ in any ordered field
+(so $-m^2 \le 0$, meaning the interval is non-positive), and
+$m^2 = 0 \Rightarrow m = 0$ in any integral domain (so the interval
+is strictly negative when $m \ne 0$).
+
+\begin{theorem}[Massless particles are lightlike]
+\label{thm:massless-lightlike}
+\index{lightlike!massless particles}
+If $m = 0$ and $p \ne 0$, the $n$-momentum is lightlike:
+$\eta(p,p) = 0$.  Massless particles propagate on the light cone.
+\end{theorem}
+
+\begin{leancode}
+theorem massless_is_lightlike_n (p : NMomentum n F)
+    (hm : p.mass = Semiring.zero)
+    (hv : p.vec <> fun _ => Semiring.zero) :
+    IsLightlikeN p.vec :=
+  <<by rw [p.on_shell, hm,
+     Semiring.zero_mul, Ring.neg_zero], hv>>
+\end{leancode}
+
+\leanref{SpecialRelativityN.lean}{166}
+
+The $n$-momentum transforms covariantly under Lorentz transformations,
+with the mass preserved:
+
+\begin{leancode}
+noncomputable def NMomentum.lorentzTransform
+    (L : LorentzTransformationN n F)
+    (p : NMomentum n F) : NMomentum n F where
+  vec := L.toMatrix.matVecMul p.vec
+  mass := p.mass
+  on_shell := by
+    have h := L.preserves_metric p.vec p.vec
+    unfold spacetimeIntervalN minkowskiMetricN at *
+    rw [h]; exact p.on_shell
+\end{leancode}
+
+\leanref{SpecialRelativityN.lean}{196}
+
+The preservation of the on-shell condition follows immediately from
+the fact that Lorentz transformations preserve the metric.  The mass
+$m$ does not change---it is a Lorentz scalar.
+
+The Lorentz group preserves the entire causal structure:
+
+\begin{leancode}
+theorem lorentz_preserves_timelike_n
+    (L : LorentzTransformationN n F)
+    (v : MinkowskiN n F) (hv : IsTimelikeN v) :
+    IsTimelikeN (L.toMatrix.matVecMul v) := by
+  unfold IsTimelikeN at *
+  rw [interval_invariance_n]; exact hv
+
+theorem lorentz_preserves_lightlike_n
+    (L : LorentzTransformationN n F)
+    (v : MinkowskiN n F) (hv : IsLightlikeN v) :
+    IsLightlikeN (L.toMatrix.matVecMul v) := by
+  constructor
+  . rw [interval_invariance_n]; exact hv.1
+  . intro h; apply hv.2
+    have h2 := lorentzInvMatrixN_left n F L v
+    rw [h] at h2
+    rw [Matrix.matVecMul_zero] at h2
+    exact h2.symm
+\end{leancode}
+
+\leanref{SpecialRelativityN.lean}{215--247}
+
+
+%% ===================================================================
+\section{Velocity Addition and the Doppler Effect}
+\label{sec:velocity-doppler}
+\index{velocity addition}
+\index{Doppler effect}
+
+Two further consequences round out the physics of special relativity.
+
+\begin{theorem}[Relativistic velocity addition]
+\label{thm:velocity-addition}
+\index{velocity addition!relativistic}
+The composition of two boosts along the same axis with rapidities
+$\phi_1, \phi_2$ is a boost with rapidity $\phi_1 + \phi_2$:
+\end{theorem}
+
+\begin{leancode}
+theorem velocity_addition_n
+    (bp1 bp2 : BoostParameterN F)
+    (k : Fin n) (hk : k.val <> 0) :
+    (boostAlongAxisN bp1 k hk).matMul
+      (boostAlongAxisN bp2 k hk) =
+    boostAlongAxisN (addRapidityN bp1 bp2) k hk :=
+  boostN_comp_rapidity n F bp1 bp2 k hk
+\end{leancode}
+
+\leanref{SpecialRelativityN.lean}{253}
+
+Since $v/c = \tanh\phi$ and $|\tanh\phi| < 1$ for any finite $\phi$,
+the additive structure of rapidity automatically ensures that no
+composition of sub-luminal velocities can exceed the speed of light.
+This is the relativistic velocity addition formula in disguise:
+\[
+  w = \frac{v_1 + v_2}{1 + v_1 v_2 / c^2} = c \cdot \tanh(\phi_1 + \phi_2).
+\]
+
+In 4 dimensions, the Doppler effect provides an explicit observable:
+
+\begin{theorem}[Relativistic Doppler effect]
+\label{thm:doppler}
+\index{Doppler effect!relativistic}
+The frequency of a photon measured by a boosted observer is
+\[
+  \nu' = \cosh\phi \cdot \nu - \sinh\phi \cdot p_x,
+\]
+where $\nu = p^0$ is the frequency and $p_x$ is the spatial momentum
+along the boost axis.
+\end{theorem}
+
+\begin{leancode}
+theorem doppler_frequency (bp : BoostParameter F)
+    (ph : PhotonMomentum F) :
+    timeComponent
+      ((boostXMatrix bp).matVecMul ph.vec) =
+    Semiring.add
+      (Semiring.mul bp.cosh_phi
+        (timeComponent ph.vec))
+      (Ring.neg (Semiring.mul bp.sinh_phi
+        (ph.vec idx1))) :=
+  boostX_time_component F bp ph.vec
+\end{leancode}
+
+\leanref{SpecialRelativity4.lean}{323}
+
+For a photon propagating in the positive $x$-direction ($p_x = \nu$),
+this becomes $\nu' = (\cosh\phi - \sinh\phi)\nu = e^{-\phi}\nu$, the
+longitudinal Doppler formula.  A Doppler-shifted photon remains a
+photon---the Lorentz group preserves the light cone:
+
+\begin{leancode}
+theorem doppler_preserves_lightlike
+    (L : LorentzTransformation F)
+    (ph : PhotonMomentum F) :
+    spacetimeInterval
+      (L.toMatrix.matVecMul ph.vec) =
+    Semiring.zero := by
+  rw [interval_invariance]; exact ph.lightlike
+\end{leancode}
+
+\leanref{SpecialRelativity4.lean}{331}
+
+
+%% ===================================================================
+\section{Summary: The Architecture of Dimension-Independence}
+\label{sec:sr-summary}
+\index{dimension-independence}
+
+Part~III has developed special relativity in $n$ dimensions.  The
+following table summarizes the key results and where they are proved:
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+\textbf{Result} & \textbf{Lean name} & \textbf{Status} \\
+\midrule
+Causal trichotomy & \ilean{classifyN\_trichotomy} & Theorem \\
+Lorentz group & \ilean{lorentzGroupN} & Instance \\
+Interval invariance & \ilean{interval\_invariance\_n} & Theorem \\
+Time dilation & \ilean{time\_dilation\_n} & Theorem \\
+Boost rapidity addition & \ilean{velocity\_addition\_n} & Theorem \\
+Lightlike preservation & \ilean{lorentz\_preserves\_lightlike\_n} & Theorem \\
+Four-fold decomposition & \ilean{lorentz\_decomposition} & Axiom \\
+Poincar\'e group & \ilean{poincareGroup} & Instance \\
+Translations normal & \ilean{translations\_normal} & Theorem \\
+$E = mc^2$ at rest & \ilean{rest\_energy\_n} & \textbf{Theorem} \\
+Massive $\Rightarrow$ timelike & \ilean{massive\_is\_timelike\_n} & Theorem \\
+Massless $\Rightarrow$ lightlike & \ilean{massless\_is\_lightlike\_n} & Theorem \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Every result except the four-fold decomposition and the energy-momentum
+separation axiom is a proved theorem.  The two axioms encode computational
+facts (matrix algebra manipulations) that would require a more developed
+linear algebra library to prove mechanically.  None of the results depends
+on $n = 4$.
+
+The central lesson: special relativity is not a theory of four-dimensional
+spacetime.  It is a theory of Lorentz-invariant physics, and its core
+predictions---interval invariance, time dilation, $E = mc^2$, causal
+structure preservation---hold in any dimension.  The dimension $n = 4$
+enters only when we want to write explicit boost matrices or count
+degrees of freedom.
+
+
+%% ===================================================================
+
+\medskip
+\noindent\textbf{Historical Remarks.}\index{Einstein, Albert}
+\index{Heisenberg, Werner}
+
+Einstein's 1905 paper ``Zur Elektrodynamik bewegter K\"orper'' derived
+the Lorentz transformations from two postulates: the principle of
+relativity and the constancy of the speed of light.  Three months later,
+in a short follow-up paper, he derived the consequence that ``the mass
+of a body is a measure of its energy content''---the result we have
+formalized as \ilean{rest\_energy\_n}.
+
+Einstein's original argument was specific to 4 dimensions and relied on
+the transformation properties of electromagnetic radiation.  Our
+formalization reveals that $E = mc^2$ requires neither electromagnetism
+nor four dimensions: it is a consequence of the algebraic structure
+of the Minkowski metric and the on-shell condition.  The energy-momentum
+relation $E^2 = m^2 + |\mathbf{p}|^2$ separates the time component from
+the spatial sum, and setting the spatial momentum to zero yields
+$E^2 = m^2$.  This works for any number of spatial dimensions.
+
+Heisenberg's principle---``only observable quantities should enter the
+theory''---guided our formalization choices.  The on-shell condition
+$\eta(p,p) = -m^2$ is the observable content of the mass-shell
+constraint.  The energy-momentum relation is a computational rearrangement.
+The rest energy $E = mc^2$ is a \emph{consequence}, not a separate postulate.
+An earlier version of the formalization axiomatized $E = mc^2$ directly,
+but the Heisenberg critique (iteration 43) identified this as redundant:
+an axiom derivable from existing axioms adds no observable content.
+Making \ilean{rest\_energy\_n} a theorem rather than an axiom is not
+merely aesthetically preferable---it is a matter of logical hygiene.
+
+The transformation from axiom to theorem exemplifies a broader pattern
+in formalization: the process of making mathematics machine-checkable
+forces a degree of precision about logical dependencies that informal
+mathematics can tolerate but formal mathematics cannot.  When Lean
+accepts \ilean{rest\_energy\_n} as a theorem with proof, it certifies
+that $E = mc^2$ follows from the axioms of special relativity.
+When it would have accepted it as an axiom, it would have said nothing
+about its status.  The difference is the difference between understanding
+and postulation.

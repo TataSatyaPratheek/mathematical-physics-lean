@@ -1,0 +1,437 @@
+% ch02-rings.tex — Rings, Fields, and the Algebraic Hierarchy
+% Based on MathPhysics/Algebra/Ring.lean and OrderedField.lean
+
+\chapter{Rings, Fields, and the Algebraic Hierarchy}
+\label{ch:rings}
+
+\begin{quote}
+\itshape
+``One must always take the algebraic structure as primary, and never
+confuse a specific representation with the abstract object itself.''
+--- Andr\'e Weil, \emph{Foundations of Algebraic Geometry} (1946)
+\end{quote}
+
+\noindent
+This chapter builds the ring-theoretic hierarchy that underpins all
+subsequent constructions: modules, vector spaces, Lie algebras,
+differential geometry, and the field equations of general relativity
+all live over rings and fields. The hierarchy
+\[
+  \texttt{Semiring}
+  \;\longrightarrow\;
+  \texttt{Ring}
+  \;\longrightarrow\;
+  \texttt{CommutativeRing}
+  \;\longrightarrow\;
+  \texttt{IntegralDomain}
+  \;\longrightarrow\;
+  \texttt{Field}
+  \;\longrightarrow\;
+  \texttt{OrderedField}
+\]
+is formalized from scratch, with each link justified by its mathematical
+content and its role in the later physics. A critical design decision---that
+\ilean{OrderedField} extends only \ilean{Field} and not a separate
+\ilean{OrderedRing}---is explained in \cref{sec:rings-ordered}.
+
+
+%% =====================================================================
+\section{Semirings and Rings}
+\label{sec:rings-semiring}
+\index{semiring}\index{ring}
+
+\begin{definition}[Semiring]
+\label{def:semiring}
+A \emph{semiring}\index{semiring} is a set with two binary operations,
+addition and multiplication, satisfying:
+\begin{enumerate}[label=(\roman*)]
+  \item $(R, +, 0)$ is a commutative monoid.
+  \item $(R, \cdot, 1)$ is a monoid.
+  \item Multiplication distributes over addition on both sides.
+  \item $0 \cdot a = a \cdot 0 = 0$ for all $a$.
+\end{enumerate}
+\end{definition}
+
+\leanref{Ring.lean}{63}
+\begin{leancode}
+class Semiring ((*\ensuremath{\alpha}*) : Type u) where
+  add : (*\ensuremath{\alpha}*) (*\ensuremath{\rightarrow}*) (*\ensuremath{\alpha}*) (*\ensuremath{\rightarrow}*) (*\ensuremath{\alpha}*)
+  add_assoc : (*\ensuremath{\forall}*) (a b c : (*\ensuremath{\alpha}*)), add (add a b) c = add a (add b c)
+  zero : (*\ensuremath{\alpha}*)
+  zero_add : (*\ensuremath{\forall}*) (a : (*\ensuremath{\alpha}*)), add zero a = a
+  add_zero : (*\ensuremath{\forall}*) (a : (*\ensuremath{\alpha}*)), add a zero = a
+  add_comm : (*\ensuremath{\forall}*) (a b : (*\ensuremath{\alpha}*)), add a b = add b a
+  mul : (*\ensuremath{\alpha}*) (*\ensuremath{\rightarrow}*) (*\ensuremath{\alpha}*) (*\ensuremath{\rightarrow}*) (*\ensuremath{\alpha}*)
+  mul_assoc : (*\ensuremath{\forall}*) (a b c : (*\ensuremath{\alpha}*)), mul (mul a b) c = mul a (mul b c)
+  one : (*\ensuremath{\alpha}*)
+  one_mul : (*\ensuremath{\forall}*) (a : (*\ensuremath{\alpha}*)), mul one a = a
+  mul_one : (*\ensuremath{\forall}*) (a : (*\ensuremath{\alpha}*)), mul a one = a
+  left_distrib : (*\ensuremath{\forall}*) (a b c : (*\ensuremath{\alpha}*)),
+    mul a (add b c) = add (mul a b) (mul a c)
+  right_distrib : (*\ensuremath{\forall}*) (a b c : (*\ensuremath{\alpha}*)),
+    mul (add a b) c = add (mul a c) (mul b c)
+  zero_mul : (*\ensuremath{\forall}*) (a : (*\ensuremath{\alpha}*)), mul zero a = zero
+  mul_zero : (*\ensuremath{\forall}*) (a : (*\ensuremath{\alpha}*)), mul a zero = zero
+\end{leancode}
+
+\begin{remark}[Axiom independence]
+\label{rem:axiom-independence}
+\index{axiom independence}
+The axioms \ilean{add\_zero}, \ilean{zero\_mul}, and \ilean{mul\_zero}
+are not independent: \ilean{add\_zero} follows from \ilean{add\_comm}
+and \ilean{zero\_add}, while \ilean{zero\_mul} and \ilean{mul\_zero}
+follow from distributivity in the presence of additive inverses.
+The formalization includes explicit derivability proofs
+\ilean{Semiring.add\_zero\_derived} and
+\ilean{Semiring.zero\_mul\_derived} to document this fact, following
+Bourbaki's \emph{Alg\`ebre}~I.8~\cite{Bou39}.
+\end{remark}
+
+\begin{definition}[Ring]
+\label{def:ring}
+A \emph{ring}\index{ring} is a semiring with additive inverses (negation):
+\end{definition}
+
+\leanref{Ring.lean}{114}
+\begin{leancode}
+class Ring ((*\ensuremath{\alpha}*) : Type u) extends Semiring (*\ensuremath{\alpha}*) where
+  neg : (*\ensuremath{\alpha}*) (*\ensuremath{\rightarrow}*) (*\ensuremath{\alpha}*)
+  add_left_neg : (*\ensuremath{\forall}*) (a : (*\ensuremath{\alpha}*)), add (neg a) a = zero
+\end{leancode}
+
+The fundamental ring-theoretic identities are all proved from these
+axioms. Here is a representative selection.
+
+\begin{theorem}[Sign rules]
+\label{thm:sign-rules}
+\index{sign rule}
+For any ring $R$ and elements $a, b \in R$:
+\begin{enumerate}[label=(\roman*)]
+  \item $(-a) \cdot b = -(a \cdot b)$. \hfill \ilean{Ring.neg\_mul}
+  \item $a \cdot (-b) = -(a \cdot b)$. \hfill \ilean{Ring.mul\_neg}
+  \item $(-a) \cdot (-b) = a \cdot b$. \hfill \ilean{Ring.neg\_mul\_neg}
+\end{enumerate}
+\end{theorem}
+
+\leanref{Ring.lean}{149}
+\begin{leancode}
+theorem neg_mul (a b : R) :
+    Semiring.mul (Ring.neg a) b =
+    Ring.neg (Semiring.mul a b) := by
+  apply add_right_cancel (Semiring.mul a b)
+  rw [add_left_neg, (*\ensuremath{\leftarrow}*) Semiring.right_distrib,
+      add_left_neg, Semiring.zero_mul]
+\end{leancode}
+
+\begin{theorem}[Uniqueness of the additive inverse]
+\label{thm:unique-neg}
+If $a + b = 0$, then $b = -a$.
+\end{theorem}
+
+\leanref{Ring.lean}{169}
+\begin{leancode}
+theorem unique_neg (a b : R)
+    (h : Semiring.add a b = Semiring.zero) :
+    b = Ring.neg a := by
+  apply add_left_cancel a; rw [h, add_right_neg]
+\end{leancode}
+
+
+%% =====================================================================
+\section{Homomorphisms, Ideals, and Quotient Rings}
+\label{sec:rings-hom-ideal}
+\index{ring homomorphism}\index{ideal}\index{quotient ring}
+
+\begin{definition}[Ring homomorphism]
+\label{def:ring-hom}
+A \emph{ring homomorphism}\index{homomorphism!ring} $f : R \to S$
+preserves addition, multiplication, and the multiplicative identity.
+\end{definition}
+
+\leanref{Ring.lean}{226}
+\begin{leancode}
+structure RingHom (R : Type u) (S : Type u)
+    [Ring R] [Ring S] where
+  toFun : R (*\ensuremath{\rightarrow}*) S
+  map_add : (*\ensuremath{\forall}*) (a b : R),
+    toFun (Semiring.add a b) =
+    Semiring.add (toFun a) (toFun b)
+  map_mul : (*\ensuremath{\forall}*) (a b : R),
+    toFun (Semiring.mul a b) =
+    Semiring.mul (toFun a) (toFun b)
+  map_one : toFun Semiring.one = Semiring.one
+\end{leancode}
+
+As with group homomorphisms, preservation of zero and negation are
+\emph{theorems}: \ilean{RingHom.map\_zero} and \ilean{RingHom.map\_neg}.
+
+\begin{definition}[Ideal]
+\label{def:ideal}
+\index{ideal!of a ring}
+An \emph{ideal} $I$ of a ring $R$ is an additive subgroup that absorbs
+multiplication from both sides.
+\end{definition}
+
+\leanref{Ring.lean}{294}
+\begin{leancode}
+structure Ideal (R : Type u) [Ring R] where
+  carrier : R (*\ensuremath{\rightarrow}*) Prop
+  zero_mem : carrier Semiring.zero
+  add_mem : (*\ensuremath{\forall}*) {a b : R}, carrier a (*\ensuremath{\rightarrow}*) carrier b (*\ensuremath{\rightarrow}*)
+    carrier (Semiring.add a b)
+  neg_mem : (*\ensuremath{\forall}*) {a : R}, carrier a (*\ensuremath{\rightarrow}*) carrier (Ring.neg a)
+  mul_left : (*\ensuremath{\forall}*) (r : R) {a : R}, carrier a (*\ensuremath{\rightarrow}*)
+    carrier (Semiring.mul r a)
+  mul_right : (*\ensuremath{\forall}*) (r : R) {a : R}, carrier a (*\ensuremath{\rightarrow}*)
+    carrier (Semiring.mul a r)
+\end{leancode}
+
+The formalization includes prime ideals (\ilean{Ideal.Prime}), maximal
+ideals (\ilean{Ideal.Maximal}), and the kernel of a ring homomorphism
+(\ilean{RingHom.ker}).
+
+\begin{theorem}[Every maximal ideal is prime]
+\label{thm:maximal-prime}
+\index{ideal!maximal}\index{ideal!prime}
+In a commutative ring, every maximal ideal is prime.
+\end{theorem}
+
+\leanref{Ring.lean}{530}
+\begin{leancode}
+theorem Ideal.Maximal.is_prime {R : Type u}
+    [CommutativeRing R] (M : Ideal.Maximal R)
+    {a b : R} (hab : M.carrier (Semiring.mul a b)) :
+    M.carrier a (*\ensuremath{\lor}*) M.carrier b := by
+  by_cases ha : M.carrier a
+  (*\ensuremath{\cdot}*) exact Or.inl ha
+  (*\ensuremath{\cdot}*) right
+    let J := Ideal.adjoin M.toIdeal a
+    have hJ_all : (*\ensuremath{\forall}*) r, J.carrier r := M.is_maximal J ...
+    obtain (*\ensuremath{\langle}*)m, r, hm, h_one(*\ensuremath{\rangle}*) := hJ_all Semiring.one
+    ...
+\end{leancode}
+
+The proof uses the classical strategy: if $a \notin M$, then the ideal
+$M + Ra = R$ (by maximality), so $1 = m + ra$ for some $m \in M$; then
+$b = mb + r(ab) \in M$.
+
+Quotient rings (\ilean{QuotientRing}), the projection homomorphism, and
+the first isomorphism theorem for rings (\ilean{first\_iso\_theorem\_ring})
+are axiomatized, establishing that $R/\ker(f) \cong \mathrm{im}(f)$
+with the induced map being both well-defined and injective.
+
+The \ilean{Units} structure formalizes invertible elements of a ring,
+with the group structure $(R^\times, \cdot, 1)$ established through
+\ilean{Units.mul\_assoc}, \ilean{Units.one\_mul}, \ilean{Units.mul\_one},
+and \ilean{Units.mul\_inv'}.
+
+
+%% =====================================================================
+\section{From Commutative Rings to Fields}
+\label{sec:rings-fields}
+\index{commutative ring}\index{integral domain}\index{field}
+
+\begin{definition}[Commutative ring]
+\label{def:comm-ring}
+A \emph{commutative ring}\index{commutative ring} is a ring with
+commutative multiplication.
+\end{definition}
+
+\leanref{Ring.lean}{393}
+\begin{leancode}
+class CommutativeRing ((*\ensuremath{\alpha}*) : Type u) extends Ring (*\ensuremath{\alpha}*) where
+  mul_comm : (*\ensuremath{\forall}*) (a b : (*\ensuremath{\alpha}*)), mul a b = mul b a
+\end{leancode}
+
+\begin{definition}[Integral domain]
+\label{def:integral-domain}
+An \emph{integral domain}\index{integral domain} is a commutative ring
+with no zero divisors and $1 \neq 0$.
+\end{definition}
+
+\leanref{Ring.lean}{417}
+\begin{leancode}
+class IntegralDomain ((*\ensuremath{\alpha}*) : Type u) extends CommutativeRing (*\ensuremath{\alpha}*) where
+  no_zero_divisors : (*\ensuremath{\forall}*) (a b : (*\ensuremath{\alpha}*)),
+    mul a b = zero (*\ensuremath{\rightarrow}*) a = zero (*\ensuremath{\lor}*) b = zero
+  one_ne_zero : (*\ensuremath{\lnot}*)(one = zero)
+\end{leancode}
+
+\begin{theorem}[Cancellation in integral domains]
+\label{thm:id-cancel}
+In an integral domain, if $a \neq 0$ and $ab = ac$, then $b = c$.
+\end{theorem}
+
+\leanref{Ring.lean}{561}
+\begin{leancode}
+theorem IntegralDomain.mul_left_cancel {(*\ensuremath{\alpha}*) : Type u}
+    [IntegralDomain (*\ensuremath{\alpha}*)] (a b c : (*\ensuremath{\alpha}*))
+    (ha : (*\ensuremath{\lnot}*)(a = Semiring.zero))
+    (h : Semiring.mul a b = Semiring.mul a c) :
+    b = c := by
+  have : Semiring.mul a (Semiring.add b (Ring.neg c)) =
+    Semiring.zero := by
+    rw [Semiring.left_distrib, Ring.mul_neg, h,
+        Ring.add_right_neg]
+  cases IntegralDomain.no_zero_divisors a _ this with
+  | inl h => exact absurd h ha
+  | inr h => ...
+\end{leancode}
+
+\begin{definition}[Field]
+\label{def:field}
+A \emph{field}\index{field} is an integral domain in which every nonzero
+element has a multiplicative inverse.
+\end{definition}
+
+\leanref{Ring.lean}{432}
+\begin{leancode}
+class Field ((*\ensuremath{\alpha}*) : Type u) extends IntegralDomain (*\ensuremath{\alpha}*) where
+  field_inv : (*\ensuremath{\alpha}*) (*\ensuremath{\rightarrow}*) (*\ensuremath{\alpha}*)
+  mul_inv_cancel : (*\ensuremath{\forall}*) (a : (*\ensuremath{\alpha}*)), (*\ensuremath{\lnot}*)(a = zero) (*\ensuremath{\rightarrow}*)
+    mul a (field_inv a) = one
+\end{leancode}
+
+Only a \emph{right} inverse is required; the left inverse follows from
+commutativity (\ilean{Field.inv\_mul\_cancel}). The formalization proves
+that the inverse of the inverse is the original element
+(\ilean{Field.inv\_inv}), and defines division as
+$a / b := a \cdot b^{-1}$ with the expected properties.
+
+
+%% =====================================================================
+\section{Ordered Fields and the Diamond Avoidance Design}
+\label{sec:rings-ordered}
+\index{ordered field}\index{diamond inheritance}
+
+For special and general relativity, the scalar field must carry an order
+relation---positivity distinguishes timelike from spacelike vectors, and
+the energy conditions in general relativity are positivity statements
+about the stress-energy tensor.
+
+\begin{definition}[Ordered field]
+\label{def:ordered-field}
+An \emph{ordered field}\index{ordered field} is a field equipped with a
+total order compatible with the ring operations.
+\end{definition}
+
+\leanref{OrderedField.lean}{16}
+\begin{leancode}
+class OrderedField (F : Type u) extends Field F where
+  le : F (*\ensuremath{\rightarrow}*) F (*\ensuremath{\rightarrow}*) Prop
+  le_refl : (*\ensuremath{\forall}*) (a : F), le a a
+  le_trans : (*\ensuremath{\forall}*) (a b c : F), le a b (*\ensuremath{\rightarrow}*) le b c (*\ensuremath{\rightarrow}*) le a c
+  le_antisymm : (*\ensuremath{\forall}*) (a b : F), le a b (*\ensuremath{\rightarrow}*) le b a (*\ensuremath{\rightarrow}*) a = b
+  le_total : (*\ensuremath{\forall}*) (a b : F), le a b (*\ensuremath{\lor}*) le b a
+  add_le_add_left : (*\ensuremath{\forall}*) (a b c : F), le a b (*\ensuremath{\rightarrow}*)
+    le (add c a) (add c b)
+  mul_nonneg : (*\ensuremath{\forall}*) (a b : F), le zero a (*\ensuremath{\rightarrow}*) le zero b (*\ensuremath{\rightarrow}*)
+    le zero (mul a b)
+\end{leancode}
+
+\begin{remark}[Diamond avoidance]
+\label{rem:diamond}
+\index{diamond inheritance!avoidance}
+A natural alternative design would introduce an \ilean{OrderedRing} class
+and have \ilean{OrderedField} extend both \ilean{OrderedRing} and
+\ilean{Field}. This creates a \emph{diamond inheritance} problem: the
+\ilean{Ring} instance reached via \ilean{OrderedRing} and the one
+reached via \ilean{Field} $\to$ \ilean{IntegralDomain} $\to$
+\ilean{CommutativeRing} $\to$ \ilean{Ring} may not be definitionally
+equal, causing Lean's typeclass resolution to fail or introduce
+inconsistencies. Instead, \ilean{OrderedField} extends \emph{only}
+\ilean{Field}, placing all order axioms in a single flat layer.
+\end{remark}
+
+The key theorems proved from the ordered field axioms:
+
+\begin{theorem}[Squares are nonneg]
+\label{thm:square-nonneg}
+\index{square!nonnegativity}
+For any $a \in F$, we have $0 \leq a^2$.
+\end{theorem}
+
+\leanref{OrderedField.lean}{71}
+\begin{leancode}
+theorem square_nonneg (a : F) :
+    le Semiring.zero (Semiring.mul a a) := by
+  cases nonneg_or_nonpos a with
+  | inl h => exact mul_nonneg a a h h
+  | inr h =>
+    rw [(*\ensuremath{\leftarrow}*) Ring.neg_mul_neg a a]
+    exact mul_nonneg (Ring.neg a) (Ring.neg a)
+      (neg_nonneg_of_nonpos a h)
+      (neg_nonneg_of_nonpos a h)
+\end{leancode}
+
+\begin{corollary}
+\label{cor:one-pos}
+In an ordered field, $0 < 1$.
+\end{corollary}
+
+\leanref{OrderedField.lean}{86}
+
+This rules out the trivial field. Additional results include the
+positivity of the inverse of a positive element
+(\ilean{OrderedField.inv\_pos}), the stability of nonnegativity under
+addition (\ilean{add\_nonneg}), the strict positivity of a nonzero
+square (\ilean{sq\_pos}), and transitivity of strict inequality
+(\ilean{lt\_trans}).
+
+\begin{sidebyside}
+\begin{mathbox}
+\textbf{Mathematics:}
+The real numbers $\mathbb{R}$ form an ordered field with the usual
+ordering. The hyperreals ${}^*\!\mathbb{R}$ form a non-Archimedean
+ordered field.
+\end{mathbox}
+\end{sidebyside}
+\sidegap
+\begin{sidebyside}
+\begin{leanbox}
+\textbf{Lean~4:}
+The type parameter \ilean{F} with \ilean{[OrderedField F]} is used
+throughout the relativity modules. Concrete models are not constructed;
+theorems hold for \emph{any} ordered field.
+\end{leanbox}
+\end{sidebyside}
+
+
+%% =====================================================================
+\section*{Notes}
+\addcontentsline{toc}{section}{Notes}
+
+The ring axiomatization follows Bourbaki~\cite{Bou39} closely, with
+conscious redundancies (e.g., \ilean{add\_zero} alongside
+\ilean{zero\_add}) retained for the convenience of Lean's typeclass
+resolution. The derivability proofs
+(\ilean{add\_zero\_derived}, \ilean{zero\_mul\_derived}) document the
+non-independence of the axiom system, in the spirit of Hilbert's
+\emph{Grundlagen}: one should know which axioms are independent and
+which are not.
+
+Noether's 1921 paper~\cite{Noe21} on ideal theory in rings
+(\emph{Idealtheorie in Ringbereichen}) introduced the ascending chain
+condition and proved the existence of primary decomposition. Our
+formalization includes ideals, prime and maximal ideals, and the theorem
+that every maximal ideal in a commutative ring is prime---a result that
+belongs to the standard canon of commutative algebra as codified by
+van der Waerden~\cite{vdW31} under Noether's direct influence.
+
+The quotient ring construction and the first isomorphism theorem are
+axiomatized rather than constructed, since the quotient-by-equivalence-class
+construction requires infrastructure (equivalence classes, well-definedness
+of operations on cosets) that would be imported from Mathlib in a
+library-equipped development. The axiomatization captures the essential
+content: surjective projection, kernel characterization, and injectivity
+of the induced map.
+
+The hierarchy culminates in \ilean{OrderedField}, which provides the
+scalar field for all of special and general relativity. That ordinal
+structure is placed directly on \ilean{Field} rather than via a separate
+\ilean{OrderedRing} intermediate class is a pragmatic decision driven by
+Lean~4's typeclass resolution mechanism, but it also reflects a
+mathematical truth: the order axioms interact primarily with the field
+structure (invertibility is needed for $a^{-1} > 0$ when $a > 0$), and
+the ring-level order axioms without invertibility are of limited utility
+for physics.

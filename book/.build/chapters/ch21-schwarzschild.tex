@@ -1,0 +1,203 @@
+\chapter{The Schwarzschild Solution}
+\label{ch:schwarzschild}
+
+\begin{quote}
+\textit{``There is a certain sense in which nature herself seems to like
+black holes.''}
+\hfill --- Roger Penrose, \emph{Cycles of Time} (2010)
+\end{quote}
+
+\medskip\noindent
+The Schwarzschild metric, found within weeks of Einstein's publication of
+the field equations by Karl Schwarzschild while serving on the Russian front
+in World War I, is the unique spherically symmetric vacuum solution of the
+Einstein equations.  It describes the exterior spacetime geometry of a
+non-rotating, uncharged massive body and is the prototype for all black
+hole solutions.  This chapter develops the Schwarzschild geometry, Birkhoff's
+uniqueness theorem, the distinction between coordinate and physical
+singularities, and the three classical tests of general relativity.
+\index{Schwarzschild solution}
+
+%% ----------------------------------------------------------------
+\section{Schwarzschild Data}
+\label{sec:schwarzschild-data}
+%% ----------------------------------------------------------------
+
+\index{Schwarzschild metric}
+
+The Schwarzschild line element in standard coordinates is
+\[
+ds^2 = -\Bigl(1 - \frac{2M}{r}\Bigr)dt^2
+       + \Bigl(1 - \frac{2M}{r}\Bigr)^{-1}dr^2
+       + r^2\,d\Omega^2,
+\]
+where $M$ is the mass parameter and $d\Omega^2 = d\theta^2 + \sin^2\theta\,d\phi^2$.
+
+\begin{leancode}
+structure SchwarzschildData (M_manifold : Type u) (R : Type u)
+    [OrderedField R] where
+  mass : R
+  radius : M_manifold -> R
+  time : M_manifold -> R
+  metric : PseudoRiemannianMetric M_manifold R
+  lc : LeviCivitaConnection M_manifold R metric
+  mass_pos : OrderedField.lt Semiring.zero mass
+\end{leancode}
+
+\leanref{Schwarzschild}{64}
+
+%% ----------------------------------------------------------------
+\section{The Vacuum Property}
+\label{sec:schwarzschild-vacuum}
+%% ----------------------------------------------------------------
+
+\index{Schwarzschild solution!vacuum property}
+
+The Schwarzschild metric satisfies $\Ric = 0$ everywhere outside the
+singularity---it is a vacuum solution:
+
+\begin{mathbox}
+$\Ric_{\mu\nu} = 0$ for the Schwarzschild metric (for $r > 0$).
+\end{mathbox}
+
+\begin{leanbox}
+\begin{leancode}
+axiom schwarzschild_vacuum
+    (sd : SchwarzschildData M_manifold R)
+    (ricci : RicciTensor M_manifold R sd.metric sd.lc)
+    (p : M_manifold) (u v : Derivation M_manifold R p) :
+    ricci.ric p u v = Semiring.zero
+\end{leancode}
+\end{leanbox}
+
+\leanref{Schwarzschild}{84}
+
+This is the statement that the Schwarzschild spacetime solves the vacuum
+Einstein equations $G = 0$.  It is a concrete witness for the 4D theorem
+\lean{vacuum\_nontrivial\_4d}: a Ricci-flat spacetime that is \emph{not}
+flat.
+
+%% ----------------------------------------------------------------
+\section{Horizon and Singularity}
+\label{sec:horizon-singularity}
+%% ----------------------------------------------------------------
+
+\index{event horizon}
+\index{Schwarzschild radius}
+\index{singularity!coordinate}
+\index{singularity!curvature}
+\index{Kretschner scalar}
+
+The Schwarzschild radius $r_s = 2M$ marks the event horizon:
+
+\begin{leancode}
+def schwarzschildRadius (sd : SchwarzschildData M_manifold R) : R :=
+  Semiring.mul (Semiring.add Semiring.one Semiring.one) sd.mass
+
+def IsOnHorizon (sd : SchwarzschildData M_manifold R)
+    (p : M_manifold) : Prop :=
+  sd.radius p = schwarzschildRadius sd
+\end{leancode}
+
+At $r = r_s$, the metric components change sign.  This is a
+\emph{coordinate singularity}---the Kretschner scalar
+$K = R_{abcd}R^{abcd}$ remains finite.  However, at $r = 0$, the
+Kretschner scalar diverges, indicating a true curvature singularity:
+
+\begin{leancode}
+axiom schwarzschild_curvature_singularity
+    (sd : SchwarzschildData M_manifold R)
+    (p : M_manifold) (h : sd.radius p = Semiring.zero) :
+    not (Exists (fun (K_bound : R) =>
+      forall (X Y Z W : VectorField M_manifold R),
+        OrderedField.le
+          (RiemannCurvature.metricRiemann sd.lc X Y Z W p)
+          K_bound))
+\end{leancode}
+
+\leanref{Schwarzschild}{108}
+
+%% ----------------------------------------------------------------
+\section{Birkhoff's Theorem}
+\label{sec:birkhoff}
+%% ----------------------------------------------------------------
+
+\index{Birkhoff's theorem}
+
+\begin{theorem}[Birkhoff, 1923]
+\label{thm:birkhoff}
+Any spherically symmetric vacuum solution of the Einstein equations is
+necessarily static and isometric to the Schwarzschild solution.
+\end{theorem}
+
+\begin{leancode}
+axiom birkhoff_theorem
+    (h_vacuum : forall (p : M_manifold)
+      (u v : Derivation M_manifold R p),
+      ricci.ric p u v = Semiring.zero)
+    (xi1 xi2 xi3 : KillingField M_manifold R g lc) :
+    Exists (fun (sd : SchwarzschildData M_manifold R) =>
+      sd.metric = g)
+\end{leancode}
+
+\leanref{Schwarzschild}{158}
+
+The three Killing fields $\xi_1, \xi_2, \xi_3$ encode spherical symmetry
+(the Lie algebra of $SO(3)$).  Birkhoff's theorem says: given vacuum
+plus spherical symmetry, the solution \emph{must} be Schwarzschild.
+This is remarkable: staticity is not assumed but \emph{deduced}.
+
+%% ----------------------------------------------------------------
+\section{Classical Tests of General Relativity}
+\label{sec:classical-tests}
+%% ----------------------------------------------------------------
+
+\index{perihelion precession}
+\index{light bending}
+
+The three classical tests of general relativity are computed in the
+Schwarzschild geometry:
+
+\paragraph{Perihelion precession.}
+\index{Mercury!perihelion precession}
+Timelike geodesics (massive particle orbits) in the Schwarzschild geometry
+do not close---they precess:
+
+\begin{leancode}
+axiom schwarzschild_precession
+    (sd : SchwarzschildData M_manifold R)
+    (geo : Geodesic M_manifold R sd.lc.toCovariantDerivative)
+    (h_timelike : Geodesic.IsTimelike (g := sd.metric) geo) :
+    Exists (fun (dphi : R) => dphi <> Semiring.zero)
+\end{leancode}
+
+\leanref{Schwarzschild}{133}
+
+Einstein computed this in his 1915 paper and found it explained the
+anomalous 43 arcseconds/century precession of Mercury's perihelion.
+
+\paragraph{Light bending.}
+Null geodesics (light rays) are deflected by the gravitational field:
+
+\begin{leancode}
+axiom schwarzschild_light_bending
+    (sd : SchwarzschildData M_manifold R)
+    (geo : Geodesic M_manifold R sd.lc.toCovariantDerivative)
+    (h_null : Geodesic.IsNull (g := sd.metric) geo) :
+    Exists (fun (deflection : R) =>
+      deflection <> Semiring.zero)
+\end{leancode}
+
+\leanref{Schwarzschild}{143}
+
+\begin{remark}[Historical note]
+\index{Schwarzschild, K.}
+\index{Einstein, A.}
+Karl Schwarzschild found his exact solution in January 1916, just weeks
+after Einstein published the field equations.  He sent the paper to
+Einstein from the Russian front, where he was serving as an artillery
+officer.  Einstein presented it to the Prussian Academy on January 13,
+1916, writing that he ``had not expected that one could formulate the
+exact solution of the problem in such a simple way.''  Schwarzschild
+died later that year.
+\end{remark}

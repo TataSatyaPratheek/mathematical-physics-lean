@@ -1,0 +1,424 @@
+% introduction.tex — Introduction to Mathematical Physics in Lean 4
+
+\chapter*{Introduction}
+\addcontentsline{toc}{chapter}{Introduction}
+\label{ch:introduction}
+
+\index{introduction}
+
+\section*{Why formalize physics?}
+\label{sec:why-formalize}
+
+\index{formalization!motivation}
+
+Physics is, at its core, a mathematical science.  The equations of
+general relativity, the structure theory of Lie groups, the gauge
+principle---all of these are mathematical statements that admit precise
+formulations.  Yet the gap between a physicist's blackboard argument and a
+rigorous proof can be vast.  Sign conventions are silently adopted,
+indices are raised and lowered by appeal to ``obvious'' metric
+contractions, and the distinction between a tensor and its components is
+routinely blurred.
+
+Formalization in a proof assistant closes this gap entirely.  When we
+write \lean{einsteinTensorN} in Lean~4 and prove
+\lean{einstein\_divergence\_free\_n}, the kernel checks every contraction,
+every symmetry argument, every appeal to the Bianchi identity.  There is
+no room for a dropped sign or an implicit assumption.  The result is not
+merely a claim that the Einstein tensor is divergence-free: it is a
+certificate, machine-verified, that the claim follows from the
+definitions.
+
+This is not a matter of distrusting physicists.  It is a matter of
+building infrastructure.  A formalized library of mathematical physics
+is a library that can be \emph{composed}: once the Bianchi identity is
+proved, any future theorem that needs it can invoke it by name, and the
+kernel guarantees that the invocation is sound.  As formalizations of
+physics grow, this composability will become increasingly valuable.
+
+\section*{The dimension story}
+\label{sec:dimension-story}
+
+\index{dimension!story arc}
+
+The narrative spine of this book is a single question: \emph{What happens
+to physics as we vary the spacetime dimension~$n$?}
+
+We begin in dimension-free territory.  \Cref{part:algebra} builds the
+algebraic hierarchy---groups, rings, fields, modules, Lie algebras,
+Clifford algebras---without reference to any particular dimension.
+These structures are the raw material from which spacetime is
+constructed.
+
+In \cref{part:geometry}, we introduce topology, smooth manifolds,
+differential forms, fibre bundles, and characteristic classes, again in
+full generality.  The de~Rham complex and Chern--Weil theory work in any
+dimension; we prove them as such.
+
+\Cref{part:sr} specializes to Minkowski space $\Mink^n$ with signature
+$(1, n-1)$.  Here the dimension begins to matter.  The Lorentz group
+$\Lor$ has $\tfrac{n(n-1)}{2}$ parameters; the Poincar\'e group
+adjoins $n$~translations.  We prove time dilation, length contraction,
+and mass--energy equivalence $E = mc^2$ parametrically in~$n$, revealing
+that these are kinematic consequences of the metric signature, not of
+four-dimensionality.
+
+The heart of the book is \cref{part:gr}, where dimension truly
+becomes a protagonist.  We prove:
+
+\begin{itemize}
+  \item In $n = 2$: the Einstein tensor vanishes identically
+    (\lean{einstein\_vanishes\_2d}).  There is no gravitational dynamics.
+    \index{Einstein tensor!vanishing in 2D}
+
+  \item In $n = 3$: the Weyl tensor vanishes, so the Riemann tensor is
+    entirely determined by the Ricci tensor.  Vacuum solutions are flat
+    (\lean{vacuum\_flat\_3d}).  Gravity exists but does not propagate.
+    \index{Weyl tensor!vanishing in 3D}
+
+  \item In $n = 4$: the Weyl tensor has $\dof{4} = 2$ independent
+    components.  Gravitational waves carry exactly two polarizations.
+    This is our universe.
+    \index{gravitational waves!degrees of freedom}
+
+  \item In $n \geq 5$: the Weyl tensor has $\dof{n}$ components, and
+    gravitational physics becomes increasingly rich.  Black hole
+    uniqueness fails; new topologies become possible.
+    \index{higher dimensions}
+\end{itemize}
+
+\noindent The formula $\dof{n}$ for the number of gravitational-wave
+degrees of freedom is proved once, for all~$n$, in
+\leanfile{Relativity/EinsteinN}.  The individual dimension-specific
+results are then corollaries.
+
+\Cref{part:advanced} extends the story to gauge theory, the Noether
+theorems, the Einstein--Hilbert action, and the ADM formalism, each
+treated with the same dimension-parametric discipline.
+
+\section*{Chapter-by-chapter roadmap}
+\label{sec:roadmap}
+
+\index{roadmap}
+
+The thirty chapters are organized into five parts.
+
+\subsubsection*{Part~I: Algebraic Foundations
+(\texorpdfstring{\cref{part:algebra}}{Part I})}
+
+\begin{description}[leftmargin=2em,style=nextline]
+  \item[\Cref{ch:groups}: Groups.]
+    Semigroups, monoids, groups, subgroups, homomorphisms, the general
+    linear group $\mathrm{GL}(n,F)$.  Lean file: \leanfile{Algebra/Group}.
+    \index{group}
+
+  \item[\Cref{ch:rings}: Rings and Fields.]
+    The chain Semiring $\to$ Ring $\to$ CommutativeRing $\to$
+    IntegralDomain $\to$ Field $\to$ OrderedField.
+    Lean files: \leanfile{Algebra/Ring}, \leanfile{Algebra/OrderedField}.
+    \index{ring}\index{field}
+
+  \item[\Cref{ch:modules}: Modules and Finite-Dimensional Vectors.]
+    Modules over rings, the type \lean{FinVec n F} of $n$-dimensional
+    vectors, the axiomatized finite sum \finSum{}.
+    Lean files: \leanfile{Algebra/Module}, \leanfile{Algebra/FinVec}.
+    \index{module}\index{FinVec}
+
+  \item[\Cref{ch:lie}: Lie Algebras and Lie Groups.]
+    Lie brackets, the Jacobi identity, matrix Lie algebras,
+    representations, the adjoint representation.
+    Lean files: \leanfile{Algebra/LieAlgebra}, \leanfile{Algebra/LieGroup},
+    \leanfile{Algebra/Representation}.
+    \index{Lie algebra}\index{Lie group}
+
+  \item[\Cref{ch:clifford}: Clifford Algebras and Quadratic Forms.]
+    Quadratic forms, bilinear forms, the Clifford relation $v \cdot v =
+    Q(v)$, connections to spinors.
+    Lean files: \leanfile{Algebra/QuadraticForm},
+    \leanfile{Algebra/CliffordAlgebra}.
+    \index{Clifford algebra}\index{quadratic form}
+\end{description}
+
+\subsubsection*{Part~II: Topology and Geometry
+(\texorpdfstring{\cref{part:geometry}}{Part II})}
+
+\begin{description}[leftmargin=2em,style=nextline]
+  \item[\Cref{ch:topology}: Topological Spaces.]
+    Open sets, continuity, compactness, connectedness.
+    Lean file: \leanfile{Topology/Basic}.
+    \index{topology}
+
+  \item[\Cref{ch:manifolds}: Smooth Manifolds.]
+    Charts, atlases, smooth maps, tangent spaces.
+    Lean files: \leanfile{SmoothManifolds/Chart},
+    \leanfile{SmoothManifolds/TangentSpace}.
+    \index{smooth manifold}
+
+  \item[\Cref{ch:forms}: Differential Forms.]
+    The exterior algebra, wedge product, exterior derivative, Hodge star.
+    Lean file: \leanfile{DifferentialForms}.
+    \index{differential form}
+
+  \item[\Cref{ch:bundles}: Fibre Bundles.]
+    Fibre bundles, vector bundles, principal bundles, connections,
+    curvature.
+    Lean files: \leanfile{FibreBundles/Basic},
+    \leanfile{FibreBundles/Principal},
+    \leanfile{FibreBundles/Connection}.
+    \index{fibre bundle}
+
+  \item[\Cref{ch:algtop}: Algebraic Topology.]
+    Fundamental group, homology, cohomology, simplicial complexes.
+    Lean files: \leanfile{AlgebraicTopology/FundamentalGroup},
+    \leanfile{AlgebraicTopology/Homology},
+    \leanfile{AlgebraicTopology/Cohomology}.
+    \index{algebraic topology}
+
+  \item[\Cref{ch:derham}: de Rham Cohomology.]
+    The de~Rham complex, $\dform^2 = 0$, cohomology groups,
+    the de~Rham theorem.
+    Lean file: \leanfile{AlgebraicTopology/DeRhamTheorem}.
+    \index{de Rham cohomology}
+
+  \item[\Cref{ch:chernweil}: Chern--Weil Theory.]
+    Characteristic classes from curvature, Chern classes, the
+    Gauss--Bonnet theorem.
+    Lean files: \leanfile{AlgebraicTopology/ChernWeil},
+    \leanfile{SmoothManifolds/GaussBonnet}.
+    \index{Chern--Weil theory}
+\end{description}
+
+\subsubsection*{Part~III: Special Relativity in $n$ Dimensions
+(\texorpdfstring{\cref{part:sr}}{Part III})}
+
+\begin{description}[leftmargin=2em,style=nextline]
+  \item[\Cref{ch:minkowski}: Minkowski Space.]
+    The Minkowski metric $\eta = \diag(-1,+1,\ldots,+1)$ in $n$
+    dimensions, causal classification of vectors, the light cone.
+    Lean files: \leanfile{Relativity/MinkowskiN},
+    \leanfile{Relativity/Minkowski4}.
+    \index{Minkowski space}
+
+  \item[\Cref{ch:lorentz}: The Lorentz Group.]
+    $\Lor$ and its subgroups, boosts, rotations, the classification
+    of Lorentz transformations, the restricted Lorentz group.
+    Lean files: \leanfile{Relativity/LorentzN},
+    \leanfile{Relativity/Lorentz4},
+    \leanfile{Relativity/LorentzClassification},
+    \leanfile{Relativity/Poincare}.
+    \index{Lorentz group}
+
+  \item[\Cref{ch:sr}: Special Relativity.]
+    Time dilation, length contraction, relativistic momentum and energy,
+    $E = mc^2$, all proved for arbitrary~$n$.
+    Lean files: \leanfile{Relativity/SpecialRelativityN},
+    \leanfile{Relativity/SpecialRelativity4}.
+    \index{special relativity}
+\end{description}
+
+\subsubsection*{Part~IV: General Relativity in $n$ Dimensions
+(\texorpdfstring{\cref{part:gr}}{Part IV})}
+
+\begin{description}[leftmargin=2em,style=nextline]
+  \item[\Cref{ch:pseudoriemannian}: Pseudo-Riemannian Geometry.]
+    Metrics, the Levi-Civita connection, Christoffel symbols, parallel
+    transport.
+    Lean files: \leanfile{Relativity/PseudoRiemannianN},
+    \leanfile{Relativity/PseudoRiemannian},
+    \leanfile{Relativity/LeviCivita}.
+    \index{pseudo-Riemannian geometry}
+
+  \item[\Cref{ch:curvature}: Curvature.]
+    The Riemann tensor, Ricci tensor, Ricci scalar, the Bianchi
+    identities, all for dimension~$n$.
+    Lean files: \leanfile{Relativity/CurvatureN},
+    \leanfile{Relativity/Curvature}.
+    \index{curvature}
+
+  \item[\Cref{ch:einstein}: The Einstein Equations.]
+    The Einstein tensor, its divergence-freeness, the Weyl tensor, the
+    degrees-of-freedom formula, dimension-specific vanishing results.
+    Lean files: \leanfile{Relativity/EinsteinN},
+    \leanfile{Relativity/Einstein4}.
+    \index{Einstein equations}
+
+  \item[\Cref{ch:dimension}: Dimension-Dependent Phenomena.]
+    A systematic comparison across $n = 2, 3, 4, \geq 5$: which
+    structures exist, which theorems hold, which physics emerges.
+    \index{dimension!phenomena}
+
+  \item[\Cref{ch:geodesics}: Geodesics.]
+    The geodesic equation, geodesic completeness, the exponential map.
+    Lean file: \leanfile{Relativity/Geodesics}.
+    \index{geodesic}
+
+  \item[\Cref{ch:schwarzschild}: The Schwarzschild Solution.]
+    Spherical symmetry, the Schwarzschild metric, Birkhoff's theorem,
+    horizons.
+    Lean file: \leanfile{Relativity/Schwarzschild}.
+    \index{Schwarzschild solution}
+
+  \item[\Cref{ch:cosmology}: Cosmology.]
+    Homogeneity, isotropy, the Friedmann equations, the cosmological
+    constant.
+    Lean file: \leanfile{Relativity/Cosmology}.
+    \index{cosmology}
+
+  \item[\Cref{ch:causal}: Causal Structure.]
+    Chronological and causal futures, global hyperbolicity, causal
+    curves.
+    Lean file: \leanfile{Relativity/CausalStructure}.
+    \index{causal structure}
+
+  \item[\Cref{ch:singularity}: Singularity Theorems.]
+    Energy conditions, trapped surfaces, the Penrose and
+    Hawking--Penrose theorems.
+    Lean file: \leanfile{Relativity/SingularityTheorems}.
+    \index{singularity theorem}
+
+  \item[\Cref{ch:blackhole}: Black Hole Thermodynamics.]
+    The laws of black hole mechanics, the Bekenstein--Hawking entropy,
+    the area theorem.
+    Lean file: \leanfile{Relativity/BlackHoleThermodynamics}.
+    \index{black hole thermodynamics}
+\end{description}
+
+\subsubsection*{Part~V: Advanced Topics
+(\texorpdfstring{\cref{part:advanced}}{Part V})}
+
+\begin{description}[leftmargin=2em,style=nextline]
+  \item[\Cref{ch:gaugetheory}: Gauge Theory.]
+    Yang--Mills fields, gauge transformations, the field-strength tensor,
+    covariant derivatives.
+    Lean files: \leanfile{GaugeTheory/YangMills},
+    \leanfile{GaugeTheory/CovariantDerivative}.
+    \index{gauge theory}
+
+  \item[\Cref{ch:noether}: Noether's Theorems.]
+    Symmetries and conservation laws, Noether currents, the
+    stress-energy tensor from diffeomorphism invariance.
+    Lean file: \leanfile{Relativity/Noether}.
+    \index{Noether's theorem}
+
+  \item[\Cref{ch:einsteinHilbert}: The Einstein--Hilbert Action.]
+    Variational principles, the action functional, derivation of the
+    field equations from the action, the Cartan formulation.
+    Lean files: \leanfile{Relativity/EinsteinHilbert},
+    \leanfile{Relativity/CartanFormulation},
+    \leanfile{Relativity/FrameBundle}.
+    \index{Einstein--Hilbert action}
+
+  \item[\Cref{ch:adm}: The ADM Formalism.]
+    The $3+1$ decomposition, lapse and shift, the Hamiltonian constraint,
+    the momentum constraint.
+    Lean file: \leanfile{Relativity/ADM}.
+    \index{ADM formalism}
+
+  \item[\Cref{ch:advanced}: Further Directions.]
+    Conformal geometry, spinor bundles, super\-algebras, homotopy type
+    theory, category-theoretic perspectives, and open problems.
+    Lean files: \leanfile{Relativity/ConformalGeometry},
+    \leanfile{Relativity/SpinorBundle},
+    \leanfile{Algebra/SuperAlgebra},
+    \leanfile{HoTT/Basic},
+    \leanfile{CategoryTheory/Basic}.
+    \index{conformal geometry}\index{spinor}\index{homotopy type theory}
+\end{description}
+
+\section*{How to read this book}
+\label{sec:how-to-read}
+
+\index{reading guide}
+
+This book sits at the intersection of three communities, and readers from
+each will bring different backgrounds and interests.
+
+\subsubsection*{For mathematicians}
+
+You will find the algebraic and geometric content familiar through
+\cref{part:geometry}.  The interest lies in seeing how dependent type
+theory forces you to make every implicit assumption explicit.  The
+distinction between a ring and a commutative ring, for instance, is not
+merely a matter of convention: it determines which typeclass instances
+Lean can synthesize, and getting the hierarchy wrong produces real
+compilation failures.  Start with \cref{part:algebra} to calibrate
+your expectations, then skip ahead to \cref{part:gr} where the
+dimension-parametric results offer genuine mathematical content.
+
+\subsubsection*{For physicists}
+
+You may wish to skim \cref{part:algebra,part:geometry} and begin in
+earnest with \cref{part:sr}.  The physics is standard---special and
+general relativity---but the presentation is not.  Every equation is a
+theorem with a proof checked by machine, and the dimension-parametric
+approach may reveal structures you have not previously encountered.  The
+Lean code blocks can be read as very precise pseudocode; \cref{app:lean4}
+provides a concise introduction to Lean~4 syntax for those unfamiliar
+with proof assistants.
+
+\subsubsection*{For computer scientists}
+
+The formalization itself is the primary object of interest.  Pay
+attention to the design choices: why \lean{abbrev} and not \lean{def}
+for type aliases, why \lean{OrderedField} avoids extending
+\lean{OrderedRing}, how \lean{noncomputable} propagates through
+axiomatized constructions.  The interplay between Lean's typeclass
+resolution mechanism and the mathematical hierarchy is a recurring
+theme; the lessons learned may inform future formalization projects.
+\Cref{app:dependencies} provides a complete module dependency graph.
+
+\subsubsection*{A note on linearity}
+
+The book is designed to be read linearly, with each chapter building on
+its predecessors.  However, the dependency structure admits some
+flexibility.  A reader interested only in special relativity can read
+\cref{part:algebra} (for the algebraic prerequisites), skip
+\cref{part:geometry}, and proceed directly to \cref{part:sr}.
+A reader interested in gauge theory can read \cref{ch:bundles} from
+\cref{part:geometry} and then jump to \cref{ch:gaugetheory}.
+\Cref{app:dependencies} provides a dependency diagram to guide such
+non-linear readings.
+
+\section*{Prerequisites}
+\label{sec:prerequisites}
+
+\index{prerequisites}
+
+We assume the reader has:
+
+\begin{itemize}
+  \item \textbf{Mathematical maturity} at the level of a first course in
+    abstract algebra (groups, rings, fields) and point-set topology (open
+    sets, continuity, compactness).  No prior knowledge of differential
+    geometry or general relativity is required; both are developed from
+    scratch.
+
+  \item \textbf{Basic familiarity with physics}, specifically special
+    relativity at the level of an undergraduate course.  We do not
+    assume knowledge of general relativity or gauge theory.
+
+  \item \textbf{No prior experience with proof assistants.}
+    \Cref{app:lean4} provides a self-contained introduction to Lean~4
+    sufficient for reading the code in this book.  Readers who wish to
+    modify and experiment with the formalization will benefit from working
+    through the first few chapters of \emph{Theorem Proving in Lean~4} or
+    \emph{Mathematics in Lean}.
+\end{itemize}
+
+\noindent The code itself requires only a working Lean~4 installation.
+No external dependencies are needed: no Mathlib, no additional packages.
+Instructions for building the project appear in \cref{app:lean4}.
+
+\section*{Conventions}
+\label{sec:conventions}
+
+\index{conventions}
+
+We adopt the $({-}{+}{+}\cdots{+})$ metric signature throughout.  Greek
+indices $\mu, \nu, \rho, \ldots$ run from $0$ to $n-1$ and denote
+spacetime components.  Latin indices $i, j, k, \ldots$ run from $1$ to
+$n-1$ and denote spatial components.  The Einstein summation convention is
+used in mathematical text but is made explicit in the Lean code through
+\finSum{}.  We work in natural units with $c = 1$ except where stated
+otherwise.  The notation table on \cpageref{ch:notation} provides a
+comprehensive reference.

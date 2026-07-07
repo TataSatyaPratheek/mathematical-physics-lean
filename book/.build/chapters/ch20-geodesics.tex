@@ -1,0 +1,321 @@
+\chapter{Geodesics and the Calculus of Variations}
+\label{ch:geodesics}
+
+\begin{quote}
+\textit{``Since the fabric of the universe is most perfect and the work of a most
+wise Creator, nothing at all takes place in the universe in which some
+rule of maximum or minimum does not appear.''}
+\hfill --- Leonhard Euler, \emph{Methodus inveniendi} (1744)
+\end{quote}
+
+\begin{quote}
+\textit{``The beauty of mathematics only shows itself to more patient followers.''}
+\hfill --- Maryam Mirzakhani
+\end{quote}
+
+\medskip\noindent
+Geodesics are the curves that extremize arc length (or, equivalently, the
+energy functional) on a pseudo-Riemannian manifold.  They generalize
+straight lines in flat space and play a central role in general
+relativity: freely falling particles follow timelike geodesics, and light
+rays follow null geodesics.  This chapter develops the geodesic equation
+from the calculus of variations, establishes the Jacobi equation for
+geodesic deviation, and introduces parallel transport, the exponential
+map, and geodesic completeness.
+\index{geodesic}
+\index{calculus of variations}
+
+%% ----------------------------------------------------------------
+\section{The Geodesic Equation}
+\label{sec:geodesic-eq}
+%% ----------------------------------------------------------------
+
+\index{geodesic equation}
+
+\begin{definition}[Geodesic]
+\label{def:geodesic}
+A \emph{geodesic} is a curve $\gamma: R \to M$ whose tangent vector is
+parallel-transported along itself: $\nabla_{\gamma'}\gamma' = 0$.
+\end{definition}
+
+\begin{mathbox}
+$\nabla_{\gamma'}\gamma' = 0$ \quad (geodesic equation)
+\end{mathbox}
+
+\begin{leanbox}
+\begin{leancode}
+structure Geodesic (M : Type u) (R : Type u)
+    [CommutativeRing R]
+    (conn : CovariantDerivative M R) extends Curve M R where
+  velocity : forall (t : R), Derivation M R (point t)
+  geodesic_eq : forall (t : R) (f : FunAlg M R),
+    geodesicAcceleration conn point velocity t f =
+    Semiring.zero
+\end{leancode}
+\end{leanbox}
+
+\leanref{Einstein4}{160}
+
+\begin{theorem}[Causal character is constant]
+\label{thm:causal-constant}
+\index{causal character!constant along geodesic}
+Along a geodesic in a pseudo-Riemannian manifold, the quantity
+$g(\gamma'(t),\gamma'(t))$ is constant:
+$\frac{d}{dt}g(\gamma',\gamma') = 2\,g(\nabla_{\gamma'}\gamma',\gamma') = 0$.
+\end{theorem}
+
+\begin{leancode}
+axiom geodesic_causal_constant
+    (geo : Geodesic M R lc.toCovariantDerivative)
+    (t1 t2 : R) :
+    geodesicNormSq (g := g) geo t1 =
+    geodesicNormSq (g := g) geo t2
+\end{leancode}
+
+\leanref{Einstein4}{184}
+
+As a consequence, if a geodesic is timelike at one point, it is timelike
+everywhere:
+
+\begin{leancode}
+theorem geodesic_timelike_everywhere
+    (geo : Geodesic M R lc.toCovariantDerivative)
+    (t0 : R)
+    (h : OrderedField.lt (geodesicNormSq (g := g) geo t0)
+      Semiring.zero)
+    (t : R) :
+    OrderedField.lt (geodesicNormSq (g := g) geo t)
+      Semiring.zero := by
+  have := geodesic_causal_constant (g := g) geo t0 t
+  rw [<- this]; exact h
+\end{leancode}
+
+%% ----------------------------------------------------------------
+\section{The Euler--Lagrange Derivation}
+\label{sec:euler-lagrange}
+%% ----------------------------------------------------------------
+
+\index{Euler--Lagrange equation}
+\index{energy functional}
+
+The geodesic equation is \emph{not} merely a definition---it is the
+Euler--Lagrange equation for the energy functional
+$E(\gamma) = \frac{1}{2}\int g(\gamma',\gamma')\,dt$.
+
+\begin{theorem}[Euler--Lagrange theorem for geodesics]
+\label{thm:euler-lagrange}
+A curve $\gamma$ satisfies $\nabla_{\gamma'}\gamma' = 0$ if and only if
+$\delta E = 0$ for all fixed-endpoint variations.
+\end{theorem}
+
+\begin{leancode}
+axiom geodesic_euler_lagrange
+    (g : PseudoRiemannianMetric M R)
+    {lc : LeviCivitaConnection M R g}
+    (curve_point : R -> M)
+    (velocity : forall (t : R), Derivation M R (curve_point t))
+    (t1 t2 : R) :
+    (forall (t : R) (f : FunAlg M R),
+      geodesicAcceleration lc.toCovariantDerivative
+        curve_point velocity t f = Semiring.zero) <->
+    (forall (V : CurveVariation curve_point velocity),
+      firstVariationEnergy g lc.toCovariantDerivative
+        curve_point velocity V t1 t2 = Semiring.zero)
+\end{leancode}
+
+\leanref{Geodesics}{119}
+
+Geodesics also extremize arc length among curves parametrized
+proportionally to arc length:
+
+\begin{leancode}
+axiom geodesic_extremizes_arclength
+    (g : PseudoRiemannianMetric M R)
+    {lc : LeviCivitaConnection M R g}
+    (curve_point : R -> M)
+    (velocity : forall (t : R), Derivation M R (curve_point t))
+    (h_const_speed : forall (t1 t2 : R),
+      g.inner (curve_point t1) (velocity t1) (velocity t1) =
+      g.inner (curve_point t2) (velocity t2) (velocity t2)) :
+    (forall (t : R) (f : FunAlg M R),
+      geodesicAcceleration lc.toCovariantDerivative
+        curve_point velocity t f = Semiring.zero) <->
+    (forall (V : CurveVariation curve_point velocity)
+      (t1 t2 : R),
+      firstVariationEnergy g lc.toCovariantDerivative
+        curve_point velocity V t1 t2 = Semiring.zero)
+\end{leancode}
+
+\leanref{Geodesics}{393}
+
+%% ----------------------------------------------------------------
+\section{The Jacobi Equation and Geodesic Deviation}
+\label{sec:jacobi}
+%% ----------------------------------------------------------------
+
+\index{Jacobi equation}
+\index{geodesic deviation}
+
+The \emph{second} variation of the energy functional leads to the Jacobi
+equation, which governs how nearby geodesics converge or diverge:
+
+\begin{theorem}[Jacobi equation]
+\label{thm:jacobi}
+If $\gamma$ is a geodesic and $J$ is a deviation vector field along $\gamma$, then
+\[
+\frac{D^2 J}{dt^2} + R(J, \gamma')\gamma' = 0.
+\]
+\end{theorem}
+
+\begin{leancode}
+axiom jacobi_equation
+    (conn : CovariantDerivative M R)
+    (curve_point : R -> M)
+    (velocity : forall (t : R), Derivation M R (curve_point t))
+    (deviation : forall (t : R), Derivation M R (curve_point t))
+    (h_geodesic : forall (t : R) (f : FunAlg M R),
+      geodesicAcceleration conn curve_point velocity t f =
+      Semiring.zero)
+    (t : R) (f : FunAlg M R) :
+    Semiring.add
+      (deviationAcceleration conn curve_point
+        velocity deviation t f)
+      (curvatureDeviation conn curve_point
+        velocity deviation t f) = Semiring.zero
+\end{leancode}
+
+\leanref{Geodesics}{171}
+
+In flat spacetime, the curvature deviation term vanishes, giving
+$\frac{D^2 J}{dt^2} = 0$---parallel geodesics stay parallel:
+
+\begin{leancode}
+theorem flat_no_deviation
+    (conn : CovariantDerivative M R) (h_flat : IsFlat conn)
+    (curve_point : R -> M)
+    (velocity : forall (t : R), Derivation M R (curve_point t))
+    (deviation : forall (t : R), Derivation M R (curve_point t))
+    (h_geodesic : forall (t : R) (f : FunAlg M R),
+      geodesicAcceleration conn curve_point velocity t f =
+      Semiring.zero)
+    (t : R) (f : FunAlg M R) :
+    deviationAcceleration conn curve_point velocity
+      deviation t f = Semiring.zero := by
+  have h_jac := jacobi_equation conn curve_point velocity
+    deviation h_geodesic t f
+  have h_curv := flat_curvature_deviation_zero conn h_flat
+    curve_point velocity deviation t f
+  rw [h_curv, Semiring.add_zero] at h_jac
+  exact h_jac
+\end{leancode}
+
+\leanref{Geodesics}{241}
+
+%% ----------------------------------------------------------------
+\section{Parallel Transport and Holonomy}
+\label{sec:parallel-holonomy}
+%% ----------------------------------------------------------------
+
+\index{parallel transport}
+\index{holonomy}
+
+Parallel transport moves tangent vectors along a curve while keeping them
+``constant'' with respect to the connection.  For the Levi-Civita connection,
+parallel transport preserves inner products:
+
+\begin{leancode}
+axiom vecParallelTransport_preserves_inner
+    (curve : Curve M R) (t1 t2 : R)
+    (u v : Derivation M R (curve.point t1)) :
+    g.inner (curve.point t1) u v =
+    g.inner (curve.point t2)
+      (vecParallelTransport lc.toCovariantDerivative
+        curve t1 t2 u)
+      (vecParallelTransport lc.toCovariantDerivative
+        curve t1 t2 v)
+\end{leancode}
+
+\leanref{Geodesics}{302}
+
+The \emph{holonomy} of a closed loop is the linear map obtained by
+parallel transporting around the loop.  Nontrivial holonomy detects
+curvature:
+
+\begin{leancode}
+noncomputable def holonomy (conn : CovariantDerivative M R)
+    (loop : Curve M R) (t0 t1 : R)
+    (h_closed : loop.point t1 = loop.point t0)
+    (v : Derivation M R (loop.point t0))
+    : Derivation M R (loop.point t0) :=
+  h_closed @> vecParallelTransport conn loop t0 t1 v
+
+axiom flat_trivial_holonomy (conn : CovariantDerivative M R)
+    (h_flat : IsFlat conn)
+    (loop : Curve M R) (t0 t1 : R)
+    (h_closed : loop.point t1 = loop.point t0)
+    (v : Derivation M R (loop.point t0)) (f : FunAlg M R) :
+    (holonomy conn loop t0 t1 h_closed v).toFun f =
+    v.toFun f
+\end{leancode}
+
+\leanref{Geodesics}{325}
+
+%% ----------------------------------------------------------------
+\section{The Exponential Map and Geodesic Completeness}
+\label{sec:exp-map}
+%% ----------------------------------------------------------------
+
+\index{exponential map}
+\index{geodesic completeness}
+
+The \emph{exponential map} $\exp_p : T_pM \to M$ sends a tangent vector
+$v$ to the point $\gamma_v(1)$, where $\gamma_v$ is the geodesic with
+$\gamma_v(0) = p$ and $\gamma_v'(0) = v$:
+
+\begin{leancode}
+axiom expMap (conn : CovariantDerivative M R)
+    (p : M) (v : Derivation M R p) : M
+
+axiom expMap_zero (conn : CovariantDerivative M R) (p : M) :
+    expMap conn p Derivation.zero = p
+\end{leancode}
+
+A manifold is \emph{geodesically complete}\index{geodesic completeness!definition}
+if every geodesic can be extended to all parameter values:
+
+\begin{leancode}
+def IsGeodesicallyComplete (conn : CovariantDerivative M R) : Prop :=
+  forall (p : M) (_ : Derivation M R p),
+    Exists (fun (geo : Geodesic M R conn) =>
+      geo.point Semiring.zero = p)
+\end{leancode}
+
+\leanref{Geodesics}{284}
+
+\begin{remark}[Killing vector conservation]
+\index{Killing field!conservation along geodesics}
+If $\xi$ is a Killing vector field, then $g(\xi, \gamma')$ is constant
+along any geodesic $\gamma$---each Killing symmetry produces a conserved quantity.
+This is the Noether theorem for geodesics.
+
+\begin{leancode}
+axiom killing_conservation
+    (xi : KillingField M R g lc)
+    (geo : Geodesic M R lc.toCovariantDerivative)
+    (t1 t2 : R) :
+    killingConserved xi geo t1 = killingConserved xi geo t2
+\end{leancode}
+
+\leanref{Einstein4}{249}
+\end{remark}
+
+\begin{remark}[Historical note]
+\index{Euler, L.}
+\index{Mirzakhani, M.}
+Euler's 1744 \emph{Methodus inveniendi} founded the calculus of variations
+and established the Euler--Lagrange equation.  The connection between
+geodesics and curvature was implicit in Gauss (1827) and explicit in
+Riemann (1854).  Mirzakhani's 2008 Fields-Medal-winning work on counting
+simple closed geodesics on hyperbolic surfaces connects the Jacobi
+equation's local geometry to deep global counting problems.
+\end{remark}

@@ -1,0 +1,499 @@
+% ch03-modules.tex — Modules and Linear Algebra
+% Based on MathPhysics/Algebra/Module.lean, FinVec.lean, QuadraticForm.lean
+
+\chapter{Modules and Linear Algebra}
+\label{ch:modules}
+
+\begin{quote}
+\itshape
+``The notion of a module over a ring is one of the most fundamental
+in all of algebra. It generalizes simultaneously the concept of a
+vector space (module over a field) and that of an abelian group
+(module over $\mathbb{Z}$).'' --- Bourbaki, \emph{Alg\`ebre}, Ch.~II
+\end{quote}
+
+\noindent
+All of physics unfolds in vector spaces: states in quantum mechanics,
+tangent vectors in general relativity, fields in gauge theory. This
+chapter develops the module and vector space theory that underpins the
+entire formalization. The central construction is
+$\FinVec\; n\; F = \mathrm{Fin}\; n \to F$, which realizes an
+$n$-dimensional vector space as functions from a finite index type. The
+dimension $n$ is a parameter throughout---nothing is specialized to
+$n = 4$ until the physics demands it.
+
+
+%% =====================================================================
+\section{Modules over a Ring}
+\label{sec:modules-def}
+\index{module}
+
+\begin{definition}[Module]
+\label{def:module}
+A \emph{left module}\index{module!left} over a ring $R$ is a type $M$
+equipped with an abelian group structure $(M, +, 0, -)$ and a scalar
+multiplication $\mathrm{smul} : R \to M \to M$ satisfying the usual
+compatibility axioms.
+\end{definition}
+
+\leanref{Module.lean}{59}
+\begin{leancode}
+class Module (R : Type u) (M : Type v) [Ring R] where
+  add : M (*\ensuremath{\rightarrow}*) M (*\ensuremath{\rightarrow}*) M
+  add_assoc : (*\ensuremath{\forall}*) (a b c : M), add (add a b) c = add a (add b c)
+  zero : M
+  zero_add : (*\ensuremath{\forall}*) (a : M), add zero a = a
+  add_zero : (*\ensuremath{\forall}*) (a : M), add a zero = a
+  add_comm : (*\ensuremath{\forall}*) (a b : M), add a b = add b a
+  neg : M (*\ensuremath{\rightarrow}*) M
+  add_left_neg : (*\ensuremath{\forall}*) (a : M), add (neg a) a = zero
+  smul : R (*\ensuremath{\rightarrow}*) M (*\ensuremath{\rightarrow}*) M
+  smul_assoc : (*\ensuremath{\forall}*) (r s : R) (m : M),
+    smul (Semiring.mul r s) m = smul r (smul s m)
+  one_smul : (*\ensuremath{\forall}*) (m : M), smul Semiring.one m = m
+  smul_add : (*\ensuremath{\forall}*) (r : R) (m n : M),
+    smul r (add m n) = add (smul r m) (smul r n)
+  add_smul : (*\ensuremath{\forall}*) (r s : R) (m : M),
+    smul (Semiring.add r s) m = add (smul r m) (smul s m)
+\end{leancode}
+
+\begin{remark}[The \ilean{(R := R)} annotation]
+\label{rem:module-annotation}
+\index{type annotation!module}
+Module projections like \ilean{add}, \ilean{neg}, and \ilean{zero} do
+not mention $R$ in their types. To help Lean resolve the correct
+typeclass instance, the annotation \ilean{(R := R)} is used throughout:
+\ilean{Module.add (R := R) v w}. This is a recurring pattern in the
+formalization, necessitated by the design choice of keeping the additive
+structure inside the \ilean{Module} class rather than inheriting from a
+separate \ilean{AddCommGroup}.
+\end{remark}
+
+The fundamental derived theorems:
+
+\begin{theorem}[Module arithmetic]
+\label{thm:module-arith}
+For any module $M$ over a ring $R$, $r \in R$, $m \in M$:
+\begin{enumerate}[label=(\roman*)]
+  \item $r \cdot 0 = 0$. \hfill \ilean{Module.smul\_zero}
+  \item $0 \cdot m = 0$. \hfill \ilean{Module.zero\_smul}
+  \item $(-r) \cdot m = -(r \cdot m)$. \hfill \ilean{Module.neg\_smul}
+  \item $r \cdot (-m) = -(r \cdot m)$. \hfill \ilean{Module.smul\_neg}
+  \item $(-1) \cdot m = -m$. \hfill \ilean{Module.neg\_one\_smul}
+\end{enumerate}
+\end{theorem}
+
+\leanref{Module.lean}{91}
+\begin{leancode}
+theorem Module.smul_zero (r : R) :
+    Module.smul r (Module.zero (R := R) (M := M)) =
+    Module.zero (R := R) (M := M) := by
+  have h : Module.add (R := R)
+    (Module.smul r (Module.zero (R := R) (M := M)))
+    (Module.smul r (Module.zero (R := R) (M := M))) =
+    Module.smul r (Module.zero (R := R) (M := M)) := by
+    rw [(*\ensuremath{\leftarrow}*) Module.smul_add (R := R),
+        Module.zero_add (R := R)]
+  ...
+\end{leancode}
+
+\begin{definition}[Vector space]
+\label{def:vector-space}
+\index{vector space}
+A \emph{vector space}\index{vector space} is a module over a field.
+\end{definition}
+
+\leanref{Module.lean}{199}
+\begin{leancode}
+class VectorSpace (F : Type u) (V : Type v) [Field F]
+  extends Module F V
+\end{leancode}
+
+\begin{theorem}
+\label{thm:smul-eq-zero}
+In a vector space, $r \cdot v = 0$ implies $r = 0$ or $v = 0$.
+\end{theorem}
+
+\leanref{Module.lean}{206}
+\begin{leancode}
+theorem VectorSpace.smul_eq_zero {F : Type u} {V : Type v}
+    [Field F] [VectorSpace F V]
+    (r : F) (v : V)
+    (h : Module.smul r v = Module.zero (R := F) (M := V)) :
+    r = Semiring.zero (*\ensuremath{\lor}*) v = Module.zero (R := F) := by
+  by_cases hr : r = Semiring.zero
+  (*\ensuremath{\cdot}*) exact Or.inl hr
+  (*\ensuremath{\cdot}*) right
+    have h1 : Module.smul (Field.field_inv r)
+      (Module.smul r v) = ... := by ...
+    rw [Module.smul_zero (R := F),
+        (*\ensuremath{\leftarrow}*) Module.smul_assoc (R := F),
+        Field.inv_mul_cancel r hr,
+        Module.one_smul (R := F)] at h1
+    exact h1
+\end{leancode}
+
+
+%% =====================================================================
+\section{Linear Maps and Submodules}
+\label{sec:modules-linear}
+\index{linear map}\index{submodule}
+
+\begin{definition}[Linear map]
+\label{def:linear-map}
+A \emph{linear map}\index{linear map} $f : M \to N$ between $R$-modules
+preserves addition and scalar multiplication.
+\end{definition}
+
+\leanref{Module.lean}{222}
+\begin{leancode}
+structure LinearMap (R : Type u) (M : Type v) (N : Type v)
+    [Ring R] [Module R M] [Module R N] where
+  toFun : M (*\ensuremath{\rightarrow}*) N
+  map_add : (*\ensuremath{\forall}*) (m n : M),
+    toFun (Module.add (R := R) m n) =
+    Module.add (R := R) (toFun m) (toFun n)
+  map_smul : (*\ensuremath{\forall}*) (r : R) (m : M),
+    toFun (Module.smul r m) = Module.smul r (toFun m)
+\end{leancode}
+
+Linear maps compose (\ilean{LinearMap.comp}), with associativity and
+identity laws (\ilean{comp\_assoc}, \ilean{id\_comp}, \ilean{comp\_id}).
+The kernel and image of a linear map are submodules:
+
+\leanref{Module.lean}{330}
+\begin{leancode}
+def ker (f : LinearMap R M N) : Submodule R M where
+  carrier := fun m =>
+    f.toFun m = Module.zero (R := R)
+  zero_mem := f.map_zero
+  add_mem := fun ha hb => by ...
+  smul_mem := fun r {m} hm => by ...
+\end{leancode}
+
+The \emph{first isomorphism theorem for modules} is axiomatized:
+$M / \ker(f) \cong \mathrm{im}(f)$, with the induced map being
+injective (\ilean{first\_iso\_theorem\_module}).
+
+\begin{definition}[Bilinear map]
+\label{def:bilinear-map}
+\index{bilinear map}
+A \emph{bilinear map} $f : M \times N \to P$ is linear in each argument
+separately.
+\end{definition}
+
+\leanref{Module.lean}{352}
+\begin{leancode}
+structure BilinearMap (R : Type u) (M N P : Type v)
+    [Ring R] [Module R M] [Module R N] [Module R P] where
+  toFun : M (*\ensuremath{\rightarrow}*) N (*\ensuremath{\rightarrow}*) P
+  map_add_left : (*\ensuremath{\forall}*) (m(*\ensuremath{_1}*) m(*\ensuremath{_2}*) : M) (n : N), ...
+  map_add_right : (*\ensuremath{\forall}*) (m : M) (n(*\ensuremath{_1}*) n(*\ensuremath{_2}*) : N), ...
+  map_smul_left : (*\ensuremath{\forall}*) (r : R) (m : M) (n : N), ...
+  map_smul_right : (*\ensuremath{\forall}*) (r : R) (m : M) (n : N), ...
+\end{leancode}
+
+Tensor products are axiomatized via the universal property
+(\ilean{TensorProduct}): the bilinear map $\mathrm{tmul} : M \times N \to T$
+is universal among bilinear maps, and every bilinear map
+$f : M \times N \to P$ factors uniquely through a linear map $T \to P$.
+Coherence axioms establish associativity, commutativity, and the unit
+property of the tensor product.
+
+
+%% =====================================================================
+\section{Finite-Dimensional Vectors: \texttt{FinVec n F}}
+\label{sec:modules-finvec}
+\index{FinVec}\index{finite-dimensional}
+
+The type $\FinVec\; n\; R = \mathrm{Fin}\; n \to R$ is the workhorse of
+the entire formalization. Every vector in $n$-dimensional space is a
+function from the finite index type $\mathrm{Fin}\; n$ to the scalar
+ring $R$.
+
+\leanref{FinVec.lean}{108}
+\begin{leancode}
+def FinVec (n : Nat) (R : Type u) := Fin n (*\ensuremath{\rightarrow}*) R
+\end{leancode}
+
+\begin{theorem}
+\label{thm:finvec-module}
+$\FinVec\; n\; R$ is an $R$-module with pointwise operations.
+\end{theorem}
+
+\leanref{FinVec.lean}{124}
+\begin{leancode}
+instance finVecModule : @Module R (FinVec n R) inst where
+  add := fun v w i => Semiring.add (v i) (w i)
+  zero := fun _ => Semiring.zero
+  neg := fun v i => Ring.neg (v i)
+  smul := fun r v i => Semiring.mul r (v i)
+  ...
+\end{leancode}
+
+The standard basis vector $e_i$ has a $1$ at position $i$ and $0$
+elsewhere:
+
+\leanref{FinVec.lean}{142}
+\begin{leancode}
+def standardBasis (i : Fin n) : FinVec n R :=
+  fun j => if i = j then Semiring.one
+                     else Semiring.zero
+\end{leancode}
+
+\subsection{The \finSum{} Axiom System}
+\label{subsec:finsum}
+\index{finSum}
+
+Without Mathlib's \ilean{Finset.sum}, finite summation must be
+axiomatized. The axiom \ilean{finSum} provides a summation operator
+over $\mathrm{Fin}\; n \to R$, with algebraic properties stated as
+axioms.
+
+\leanref{FinVec.lean}{38}
+\begin{leancode}
+axiom finSum {R : Type u} [Ring R]
+  (n : Nat) (f : Fin n (*\ensuremath{\rightarrow}*) R) : R
+\end{leancode}
+
+The axioms capture the essential algebraic identities:
+
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Zero:} $\finSum(n, \lambda\, \_.\, 0) = 0$.
+    \hfill \ilean{finSum\_zero}
+  \item \textbf{Additivity:} $\finSum(n, f + g) = \finSum(n, f) + \finSum(n, g)$.
+    \hfill \ilean{finSum\_add}
+  \item \textbf{Left scalar:} $\finSum(n, r \cdot f) = r \cdot \finSum(n, f)$.
+    \hfill \ilean{finSum\_smul\_left}
+  \item \textbf{Kronecker:} $\sum_j \delta_{ij} \cdot x_j = x_i$.
+    \hfill \ilean{finSum\_ite}
+  \item \textbf{Interchange:} Double sums commute.
+    \hfill \ilean{finSum\_comm}
+  \item \textbf{Recursion:} $\finSum(n{+}1, f) = \finSum(n, f|_{\mathrm{Fin}\,n}) + f(n)$.
+    \hfill \ilean{finSum\_succ}
+\end{enumerate}
+
+The recursion axioms \ilean{finSum\_empty} and \ilean{finSum\_succ}
+enable concrete expansion via derived lemmas:
+
+\leanref{FinVec.lean}{89}
+\begin{leancode}
+theorem finSum_one (f : Fin 1 (*\ensuremath{\rightarrow}*) R) :
+    finSum 1 f = f (*\ensuremath{\langle}*)0, by omega(*\ensuremath{\rangle}*) := by
+  rw [finSum_succ 0 f, finSum_empty, Semiring.zero_add]
+
+theorem finSum_two (f : Fin 2 (*\ensuremath{\rightarrow}*) R) :
+    finSum 2 f = Semiring.add (f (*\ensuremath{\langle}*)0, by omega(*\ensuremath{\rangle}*))
+                               (f (*\ensuremath{\langle}*)1, by omega(*\ensuremath{\rangle}*)) := by
+  rw [finSum_succ 1 f, finSum_one]
+
+theorem finSum_four (f : Fin 4 (*\ensuremath{\rightarrow}*) R) :
+    finSum 4 f = Semiring.add
+      (Semiring.add
+        (Semiring.add (f (*\ensuremath{\langle}*)0, by omega(*\ensuremath{\rangle}*))
+                       (f (*\ensuremath{\langle}*)1, by omega(*\ensuremath{\rangle}*)))
+        (f (*\ensuremath{\langle}*)2, by omega(*\ensuremath{\rangle}*)))
+      (f (*\ensuremath{\langle}*)3, by omega(*\ensuremath{\rangle}*)) := by
+  rw [finSum_succ 3 f, finSum_succ 2, finSum_two]
+\end{leancode}
+
+\begin{theorem}[Standard basis expansion]
+\label{thm:basis-expansion}
+\index{standard basis}
+The dot product of a vector $v$ with the $i$-th standard basis vector
+recovers the $i$-th component: $\langle e_i, v \rangle = v_i$.
+\end{theorem}
+
+\leanref{FinVec.lean}{160}
+\begin{leancode}
+theorem standardBasis_dot (v : FinVec n R) (i : Fin n) :
+    dot (standardBasis i) v = v i := by
+  unfold dot standardBasis
+  exact finSum_ite n i v
+\end{leancode}
+
+
+%% =====================================================================
+\section{Matrices}
+\label{sec:modules-matrices}
+\index{matrix}
+
+\begin{definition}[Matrix]
+\label{def:matrix}
+An $m \times n$ matrix over $R$ is a function
+$\mathrm{entries} : \mathrm{Fin}\; m \to \mathrm{Fin}\; n \to R$.
+\end{definition}
+
+\leanref{FinVec.lean}{173}
+\begin{leancode}
+structure Matrix (m n : Nat) (R : Type u) where
+  entries : Fin m (*\ensuremath{\rightarrow}*) Fin n (*\ensuremath{\rightarrow}*) R
+\end{leancode}
+
+Matrix-vector multiplication and matrix multiplication are defined via
+\finSum{}:
+
+\leanref{FinVec.lean}{181}
+\begin{leancode}
+noncomputable def matVecMul (A : Matrix m n R)
+    (v : FinVec n R) : FinVec m R :=
+  fun i => finSum n (fun j =>
+    Semiring.mul (A.entries i j) (v j))
+
+noncomputable def matMul (A : Matrix m p R)
+    (B : Matrix p n R) : Matrix m n R where
+  entries := fun i j =>
+    finSum p (fun k =>
+      Semiring.mul (A.entries i k) (B.entries k j))
+\end{leancode}
+
+\begin{theorem}[Matrix algebra identities]
+\label{thm:matrix-identities}
+\begin{enumerate}[label=(\roman*)]
+  \item $I \cdot v = v$ for all $v$. \hfill \ilean{matVecMul\_id}
+  \item $I \cdot A = A$ and $A \cdot I = A$. \hfill \ilean{matMul\_identity\_left/right}
+  \item $A(Bv) = (AB)v$. \hfill \ilean{matVecMul\_comp}
+\end{enumerate}
+\end{theorem}
+
+The proof of $A(Bv) = (AB)v$ (\ilean{matVecMul\_comp}) is a substantial
+verification requiring the interchange of summation order
+(\ilean{finSum\_comm}), factoring out scalars
+(\ilean{finSum\_smul\_left}, \ilean{finSum\_mul\_right}), and
+associativity of ring multiplication. It requires the commutativity of
+the ring, hence is stated under \ilean{[CommutativeRing R]}.
+
+
+%% =====================================================================
+\section{Bilinear Forms and Quadratic Forms}
+\label{sec:modules-quadratic}
+\index{bilinear form!symmetric}\index{quadratic form}
+
+\begin{definition}[Symmetric bilinear form]
+\label{def:sym-bilinear}
+A \emph{symmetric bilinear form}\index{bilinear form!symmetric} on an
+$R$-module $M$ is a function $B : M \times M \to R$ that is bilinear
+and symmetric: $B(u, v) = B(v, u)$.
+\end{definition}
+
+\leanref{QuadraticForm.lean}{41}
+\begin{leancode}
+structure SymBilinearForm (R : Type u) (M : Type v)
+    [Ring R] [Module R M] where
+  toFun : M (*\ensuremath{\rightarrow}*) M (*\ensuremath{\rightarrow}*) R
+  symmetric : (*\ensuremath{\forall}*) (u v : M), toFun u v = toFun v u
+  bilinear_add_left : (*\ensuremath{\forall}*) (u(*\ensuremath{_1}*) u(*\ensuremath{_2}*) v : M),
+    toFun (Module.add (R := R) u(*\ensuremath{_1}*) u(*\ensuremath{_2}*)) v =
+    Semiring.add (toFun u(*\ensuremath{_1}*) v) (toFun u(*\ensuremath{_2}*) v)
+  bilinear_smul_left : (*\ensuremath{\forall}*) (r : R) (u v : M),
+    toFun (Module.smul r u) v =
+    Semiring.mul r (toFun u v)
+\end{leancode}
+
+Bilinearity in the second argument is derived from symmetry. Additional
+results include $B(0, v) = 0$, $B(-u, v) = -B(u, v)$, and the
+nondegeneracy criterion.
+
+\begin{definition}[Quadratic form]
+\label{def:quadratic-form}
+The \emph{quadratic form}\index{quadratic form} associated to a
+symmetric bilinear form $B$ is $Q(v) = B(v, v)$.
+\end{definition}
+
+\leanref{QuadraticForm.lean}{96}
+\begin{leancode}
+def quadraticForm {R : Type u} {M : Type v}
+    [Ring R] [Module R M]
+    (B : SymBilinearForm R M) (v : M) : R :=
+  B.toFun v v
+\end{leancode}
+
+\begin{theorem}[Polarization identity]
+\label{thm:polarization}
+\index{polarization identity}
+$Q(u + v) = Q(u) + Q(v) + B(u,v) + B(v,u).$
+
+In a ring where $B$ is symmetric, this simplifies to
+$Q(u + v) = Q(u) + Q(v) + 2 B(u,v)$.
+\end{theorem}
+
+\leanref{QuadraticForm.lean}{139}
+\begin{leancode}
+theorem polarization_identity
+    {R : Type u} {M : Type v} [Ring R] [Module R M]
+    (B : SymBilinearForm R M) (u v : M) :
+    quadraticForm B (Module.add (R := R) u v) =
+    Semiring.add
+      (Semiring.add (quadraticForm B u) (quadraticForm B v))
+      (Semiring.add (B.toFun u v) (B.toFun v u)) := by
+  unfold quadraticForm
+  rw [B.bilinear_add_left, B.bilinear_add_right,
+      B.bilinear_add_right]
+  ...
+\end{leancode}
+
+\begin{definition}[Diagonal bilinear form]
+\label{def:diagonal-form}
+\index{bilinear form!diagonal}
+Given a sign vector $\mathrm{signs} : \mathrm{Fin}\; n \to R$, the
+\emph{diagonal bilinear form} on $\FinVec\; n\; R$ is
+\[
+  B(v, w) = \sum_{i=0}^{n-1} \mathrm{signs}(i) \cdot v_i \cdot w_i.
+\]
+\end{definition}
+
+\leanref{QuadraticForm.lean}{220}
+\begin{leancode}
+noncomputable def diagonalForm {n : Nat} {R : Type u}
+    [CommutativeRing R] (signs : Fin n (*\ensuremath{\rightarrow}*) R) :
+    SymBilinearForm R (FinVec n R) where
+  toFun := fun v w => finSum n (fun i =>
+    Semiring.mul (signs i)
+      (Semiring.mul (v i) (w i)))
+  symmetric := fun v w => by
+    apply finSum_congr; intro i
+    rw [CommutativeRing.mul_comm (v i) (w i)]
+  bilinear_add_left := fun u(*\ensuremath{_1}*) u(*\ensuremath{_2}*) v => by ...
+  bilinear_smul_left := fun r u v => by ...
+\end{leancode}
+
+This is the construction used to define the Minkowski metric in
+\cref{ch:minkowski}: with $\mathrm{signs} = (-1, +1, +1, \ldots, +1)$,
+the diagonal form gives $\eta(v, w) = -v_0 w_0 + v_1 w_1 + \cdots + v_{n-1} w_{n-1}$.
+
+
+%% =====================================================================
+\section*{Notes}
+\addcontentsline{toc}{section}{Notes}
+
+The \finSum{} axiomatization is the central technical compromise of
+the algebraic foundation. In Mathlib, finite sums are constructed via
+\ilean{Finset.sum}, which relies on an extensive hierarchy of decidable
+equality, multisets, and finitely supported functions. Building this
+infrastructure from scratch would dwarf the rest of the formalization.
+Instead, \finSum{} is axiomatized with exactly the algebraic properties
+needed: linearity, the Kronecker property, interchange of summation
+order, and recursion. The recursion axioms (\ilean{finSum\_empty},
+\ilean{finSum\_succ}) enable concrete computation---for example,
+expanding a 4-dimensional sum into its four terms via
+\ilean{finSum\_four}.
+
+The additive group structure of a module is \emph{not} obtained by
+extending \ilean{AddCommGroup} from \cref{ch:groups}. Instead, the
+additive axioms are stated directly in the \ilean{Module} class, and a
+conversion function \ilean{moduleToAddCommGroup} provides the bridge.
+This design avoids diamond inheritance: a type that is both a ring (with
+its own additive group) and a module (with another) would have
+conflicting \ilean{AddCommGroup} instances. The conversion is a
+\ilean{def}, not an \ilean{instance}, to prevent Lean from
+automatically resolving one structure as the other.
+
+The product module (\ilean{productModule}), direct sums
+(\ilean{DirectSum}), projective modules (\ilean{ProjectiveModule}),
+free modules (\ilean{FreeModuleData}), and exact sequences
+(\ilean{ExactAt}, \ilean{ShortExact}) round out the module theory.
+Short exact sequences satisfy the expected composition-is-zero property
+(\ilean{ShortExact.comp\_zero}), and the free module data includes
+both spanning (\ilean{span}) and linear independence
+(\ilean{linear\_independence})---the former without the latter would
+describe a spanning set, not a basis.

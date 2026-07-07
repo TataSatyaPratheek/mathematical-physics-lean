@@ -1,0 +1,373 @@
+\chapter{Algebraic Topology}
+\label{ch:algtop}
+
+\begin{quote}
+\itshape
+``The fundamental group of a manifold is the single most important
+algebraic invariant.'' --- William Thurston (1997)
+\end{quote}
+
+\noindent
+Algebraic topology attaches algebraic invariants --- groups, rings, modules ---
+to topological spaces, so that continuous maps become homomorphisms and
+topological problems become algebraic ones.  This chapter formalizes the
+fundamental group, chain complexes, homology, and the long exact sequence
+in homology, following \leanfile{AlgebraicTopology/FundamentalGroup} and
+\leanfile{AlgebraicTopology/Homology}.
+
+%% ====================================================================
+\section{Paths, Loops, and Homotopy}
+\label{sec:paths-homotopy}
+\index{path}\index{loop}\index{homotopy}
+
+\begin{definition}[Path]
+\label{def:path}
+\index{path!definition}
+A \emph{path} in $X$ from $a$ to $b$ is a map $\gamma : [0,1] \to X$
+with $\gamma(0) = a$ and $\gamma(1) = b$.
+\end{definition}
+
+\leanref{AlgebraicTopology/FundamentalGroup}{102}
+
+\begin{leancode}
+structure Path (X : Type u) [TopologicalSpace X]
+    (a b : X) where
+  toFun : UnitInterval (*\ensuremath{\rightarrow}*) X
+  start_eq : toFun UnitInterval.zero = a
+  end_eq : toFun UnitInterval.one = b
+\end{leancode}
+
+A loop is a path whose start and endpoints coincide:
+
+\begin{leancode}
+def Loop (X : Type u) [TopologicalSpace X] (x(*\ensuremath{_0}*) : X) :=
+  Path X x(*\ensuremath{_0}*) x(*\ensuremath{_0}*)
+\end{leancode}
+
+\begin{definition}[Path Homotopy]
+\label{def:path-homotopy}
+\index{homotopy!of paths}
+Two paths from $a$ to $b$ are \emph{homotopic} (rel endpoints) if there
+exists a continuous one-parameter family of paths connecting them.
+Homotopy is axiomatized as an equivalence relation.
+\end{definition}
+
+\begin{leancode}
+class PathHomotopy (X : Type u) [TopologicalSpace X] where
+  homotopic : (*\ensuremath{\forall}*) {a b : X}, Path X a b (*\ensuremath{\rightarrow}*) Path X a b (*\ensuremath{\rightarrow}*) Prop
+  refl : (*\ensuremath{\forall}*) {a b : X} (p : Path X a b), homotopic p p
+  symm : (*\ensuremath{\forall}*) {a b : X} (p q : Path X a b),
+    homotopic p q (*\ensuremath{\rightarrow}*) homotopic q p
+  trans : (*\ensuremath{\forall}*) {a b : X} (p q r : Path X a b),
+    homotopic p q (*\ensuremath{\rightarrow}*) homotopic q r (*\ensuremath{\rightarrow}*) homotopic p r
+\end{leancode}
+
+The \ilean{FundamentalGroupoid} class extends \ilean{PathHomotopy} with
+concatenation, inverse, and the axioms that make path composition associative
+up to homotopy:
+
+\begin{leancode}
+class FundamentalGroupoid (X : Type u) [TopologicalSpace X]
+    extends PathHomotopy X where
+  concat : (*\ensuremath{\forall}*) {a b c : X}, Path X a b (*\ensuremath{\rightarrow}*) Path X b c (*\ensuremath{\rightarrow}*) Path X a c
+  inv : (*\ensuremath{\forall}*) {a b : X}, Path X a b (*\ensuremath{\rightarrow}*) Path X b a
+  concat_assoc : (*\ensuremath{\forall}*) (p : Path X a b) (q : Path X b c)
+    (r : Path X c d),
+    homotopic (concat (concat p q) r) (concat p (concat q r))
+  concat_const_left : (*\ensuremath{\forall}*) (p : Path X a b),
+    homotopic (concat (constLoop X a) p) p
+  inv_concat : (*\ensuremath{\forall}*) (p : Path X a b),
+    homotopic (concat (inv p) p) (constLoop X b)
+  ...
+\end{leancode}
+
+%% ====================================================================
+\section{The Fundamental Group}
+\label{sec:fundamental-group}
+\index{fundamental group}
+
+\begin{definition}[Homotopy Classes via Quotient]
+\label{def:loop-class}
+\index{fundamental group!homotopy class}
+The homotopy class $[\gamma]$ of a loop $\gamma$ at $x_0$ is the equivalence
+class under path homotopy.  This is constructed using Lean's \ilean{Quot} type,
+which provides a sound quotient.
+\end{definition}
+
+\begin{leancode}
+def LoopClass (X : Type u) [TopologicalSpace X]
+    [PathHomotopy X] (x(*\ensuremath{_0}*) : X) :=
+  Quot (PathHomotopy.homotopic (X := X) (a := x(*\ensuremath{_0}*)) (b := x(*\ensuremath{_0}*)))
+\end{leancode}
+
+\begin{theorem}[$\pi_1(X, x_0)$ is a Group]
+\label{thm:pi1-group}
+\index{fundamental group!group structure}
+The homotopy classes of loops at $x_0$ form a group under concatenation.
+The identity element is the class of the constant loop, and the inverse
+is the class of the reversed loop.
+\end{theorem}
+
+\begin{leancode}
+noncomputable instance fundamentalGroup (X : Type u)
+    [TopologicalSpace X] [FundamentalGroupoid X] (x(*\ensuremath{_0}*) : X) :
+    Group (LoopClass X x(*\ensuremath{_0}*)) where
+  mul := LoopClass.mul
+  mul_assoc := fundamentalGroup_mul_assoc X x(*\ensuremath{_0}*)
+  one := LoopClass.one
+  one_mul := fundamentalGroup_one_mul X x(*\ensuremath{_0}*)
+  mul_one := fundamentalGroup_mul_one X x(*\ensuremath{_0}*)
+  inv := LoopClass.inv
+  mul_left_inv := fundamentalGroup_mul_left_inv X x(*\ensuremath{_0}*)
+\end{leancode}
+
+\subsection{Functoriality}
+\index{fundamental group!functoriality}
+
+The fundamental group is a functor from pointed topological spaces to
+groups: every continuous map $f : (X, x_0) \to (Y, y_0)$ induces a
+group homomorphism $f_* : \pi_1(X, x_0) \to \pi_1(Y, f(x_0))$.
+
+\begin{leancode}
+noncomputable axiom inducedHomomorphism
+    (f : ContinuousMap X Y) (x(*\ensuremath{_0}*) : X) :
+    LoopClass X x(*\ensuremath{_0}*) (*\ensuremath{\rightarrow}*) LoopClass Y (f.toFun x(*\ensuremath{_0}*))
+
+axiom inducedHomomorphism_mul
+    (f : ContinuousMap X Y) (x(*\ensuremath{_0}*) : X)
+    (a b : LoopClass X x(*\ensuremath{_0}*)) :
+    inducedHomomorphism f x(*\ensuremath{_0}*) (LoopClass.mul a b) =
+    LoopClass.mul (inducedHomomorphism f x(*\ensuremath{_0}*) a)
+                  (inducedHomomorphism f x(*\ensuremath{_0}*) b)
+
+axiom inducedHomomorphism_id (x(*\ensuremath{_0}*) : X)
+    (a : LoopClass X x(*\ensuremath{_0}*)) :
+    inducedHomomorphism ContinuousMap.id x(*\ensuremath{_0}*) a = a
+\end{leancode}
+
+%% ====================================================================
+\section{Chain Complexes and Homology}
+\label{sec:chain-complexes}
+\index{chain complex}\index{homology}
+
+\begin{definition}[Chain Complex]
+\label{def:chain-complex}
+\index{chain complex!definition}
+A \emph{chain complex} $(C_*, \partial)$ is a sequence of abelian groups
+$C_n$ with boundary maps $\partial_n : C_{n+1} \to C_n$ satisfying
+$\partial^2 = 0$.
+\end{definition}
+
+\leanref{AlgebraicTopology/Homology}{80}
+
+\begin{leancode}
+class ChainComplex (R : Type u) (C : Nat (*\ensuremath{\rightarrow}*) Type u) [Ring R] where
+  add : (*\ensuremath{\forall}*) (n : Nat), C n (*\ensuremath{\rightarrow}*) C n (*\ensuremath{\rightarrow}*) C n
+  zero : (*\ensuremath{\forall}*) (n : Nat), C n
+  neg : (*\ensuremath{\forall}*) (n : Nat), C n (*\ensuremath{\rightarrow}*) C n
+  boundary : (*\ensuremath{\forall}*) (n : Nat), C (n + 1) (*\ensuremath{\rightarrow}*) C n
+  boundary_add : (*\ensuremath{\forall}*) (n : Nat) (a b : C (n + 1)),
+    boundary n (add (n+1) a b) =
+      add n (boundary n a) (boundary n b)
+  boundary_squared : (*\ensuremath{\forall}*) (n : Nat) (c : C (n + 2)),
+    boundary n (boundary (n + 1) c) = zero n
+  ...
+\end{leancode}
+
+\begin{definition}[Cycles and Boundaries]
+\label{def:cycles-boundaries}
+\index{cycle}\index{boundary}
+A \emph{cycle} is an element $c$ with $\partial c = 0$.
+A \emph{boundary} is an element $c = \partial d$.
+\end{definition}
+
+\begin{leancode}
+def IsCycle (n : Nat) (c : C (n + 1)) : Prop :=
+  boundary n c = zero n
+
+def IsBoundary (n : Nat) (c : C (n + 1)) : Prop :=
+  (*\ensuremath{\exists}*) (d : C (n + 2)), boundary (n + 1) d = c
+\end{leancode}
+
+\begin{theorem}[Every Boundary is a Cycle]
+\label{thm:boundary-is-cycle}
+\index{boundary!is a cycle}
+$\mathrm{im}(\partial) \subseteq \ker(\partial)$, or equivalently,
+every boundary is a cycle.
+\end{theorem}
+
+\begin{leancode}
+theorem boundary_is_cycle (n : Nat) (c : C (n + 1))
+    (h : IsBoundary n c) : IsCycle n c := by
+  obtain (*\ensuremath{\langle}*)d, hd(*\ensuremath{\rangle}*) := h
+  unfold IsCycle; rw [(*\ensuremath{\leftarrow}*) hd]
+  exact boundary_squared n d
+\end{leancode}
+
+\begin{definition}[Homology Class]
+\label{def:homology-class}
+\index{homology!class}
+A \emph{homology class} in degree $n$ is a cycle modulo boundaries:
+$H_n(C) = \ker(\partial_n) / \mathrm{im}(\partial_{n+1})$.
+\end{definition}
+
+\begin{leancode}
+structure HomologyClass (R : Type u) (C : Nat (*\ensuremath{\rightarrow}*) Type u)
+    [Ring R] [ChainComplex R C] (n : Nat) where
+  representative : C (n + 1)
+  is_cycle : IsCycle n representative
+\end{leancode}
+
+Two homology classes are \emph{homologous} if they differ by a boundary:
+
+\begin{leancode}
+def Homologous (n : Nat) (a b : HomologyClass R C n) : Prop :=
+  (*\ensuremath{\exists}*) d : C (n + 2), boundary (n + 1) d =
+    add (n + 1) a.representative (neg (n + 1) b.representative)
+\end{leancode}
+
+%% ====================================================================
+\section{Chain Maps and Chain Homotopy}
+\label{sec:chain-maps}
+\index{chain map}\index{chain homotopy}
+
+\begin{definition}[Chain Map]
+\label{def:chain-map}
+A \emph{chain map} $f : C_* \to D_*$ is a degree-preserving family of
+group homomorphisms commuting with the boundary: $f \circ \partial = \partial \circ f$.
+\end{definition}
+
+\begin{leancode}
+structure ChainMap (R : Type u) (C D : Nat (*\ensuremath{\rightarrow}*) Type u)
+    [Ring R] [ChainComplex R C] [ChainComplex R D] where
+  map : (*\ensuremath{\forall}*) (n : Nat), C n (*\ensuremath{\rightarrow}*) D n
+  map_add : (*\ensuremath{\forall}*) (n : Nat) (a b : C n), ...
+  commutes : (*\ensuremath{\forall}*) (n : Nat) (c : C (n + 1)),
+    map n (boundary n c) = boundary n (map (n + 1) c)
+\end{leancode}
+
+Chain maps send cycles to cycles and induce maps on homology:
+
+\begin{leancode}
+theorem map_cycle (f : ChainMap R C D) (n : Nat)
+    (c : C (n + 1)) (hc : IsCycle n c) :
+    IsCycle n (f.map (n + 1) c) := by
+  unfold IsCycle at *; rw [(*\ensuremath{\leftarrow}*) f.commutes, hc, map_zero]
+
+def mapHomology (f : ChainMap R C D) (n : Nat)
+    (cls : HomologyClass R C n) : HomologyClass R D n where
+  representative := f.map (n + 1) cls.representative
+  is_cycle := f.map_cycle n cls.representative cls.is_cycle
+\end{leancode}
+
+\begin{definition}[Chain Homotopy]
+\label{def:chain-homotopy}
+A \emph{chain homotopy} between chain maps $f, g : C_* \to D_*$ is a family
+of maps $h_n : C_n \to D_{n+1}$ satisfying $\partial h + h \partial = f - g$.
+\end{definition}
+
+\begin{leancode}
+structure ChainHomotopy (R : Type u) (C D : Nat (*\ensuremath{\rightarrow}*) Type u)
+    [Ring R] [ChainComplex R C] [ChainComplex R D]
+    (f g : ChainMap R C D) where
+  homotopy : (*\ensuremath{\forall}*) (n : Nat), C n (*\ensuremath{\rightarrow}*) D (n + 1)
+  homotopy_eq : (*\ensuremath{\forall}*) (n : Nat) (c : C (n + 1)),
+    add (n + 1) (boundary (n + 1) (homotopy (n + 1) c))
+                (homotopy n (boundary n c)) =
+    add (n + 1) (f.map (n + 1) c)
+                (neg (n + 1) (g.map (n + 1) c))
+  ...
+\end{leancode}
+
+\begin{theorem}[Homotopy Invariance of Homology]
+\label{thm:homotopy-invariance}
+\index{chain homotopy!invariance}
+Chain homotopic maps induce the same map on homology.
+\end{theorem}
+
+\begin{leancode}
+theorem induces_same_homology (H : ChainHomotopy R C D f g)
+    (n : Nat) (cls : HomologyClass R C n) :
+    HomologyClass.Homologous n
+      (f.mapHomology n cls) (g.mapHomology n cls) := by
+  refine (*\ensuremath{\langle}*)H.homotopy (n + 1) cls.representative, ?_(*\ensuremath{\rangle}*)
+  have h_eq := H.homotopy_eq n cls.representative
+  rw [cls.is_cycle, homotopy_zero,
+      ChainComplex.add_zero] at h_eq
+  exact h_eq
+\end{leancode}
+
+%% ====================================================================
+\section{The Long Exact Sequence in Homology}
+\label{sec:long-exact-sequence}
+\index{long exact sequence}\index{short exact sequence}
+
+\begin{definition}[Short Exact Sequence]
+\label{def:ses}
+A \emph{short exact sequence} $0 \to A_* \to B_* \to C_* \to 0$ of chain
+complexes consists of an inclusion $i : A \hookrightarrow B$ (injective)
+and a projection $p : B \twoheadrightarrow C$ (surjective) with
+$\ker(p) = \mathrm{im}(i)$.
+\end{definition}
+
+\begin{leancode}
+structure ShortExactSequence (R : Type u)
+    (A B C : Nat (*\ensuremath{\rightarrow}*) Type u)
+    [Ring R] [ChainComplex R A] [ChainComplex R B]
+    [ChainComplex R C] where
+  incl : ChainMap R A B
+  proj : ChainMap R B C
+  incl_injective : (*\ensuremath{\forall}*) (n : Nat) (a : A n),
+    incl.map n a = zero n (*\ensuremath{\rightarrow}*) a = zero n
+  proj_surjective : (*\ensuremath{\forall}*) (n : Nat) (c : C n),
+    (*\ensuremath{\exists}*) (b : B n), proj.map n b = c
+  exact_at_B : (*\ensuremath{\forall}*) (n : Nat) (b : B n),
+    proj.map n b = zero n (*\ensuremath{\leftrightarrow}*) (*\ensuremath{\exists}*) (a : A n), incl.map n a = b
+\end{leancode}
+
+\begin{theorem}[Long Exact Sequence]
+\label{thm:les}
+\index{long exact sequence!in homology}
+A short exact sequence of chain complexes induces a long exact sequence
+in homology:
+\[
+  \cdots \to H_n(A) \xrightarrow{i_*} H_n(B) \xrightarrow{p_*} H_n(C)
+  \xrightarrow{\delta_*} H_{n-1}(A) \to \cdots
+\]
+with exactness at all three nodes.
+\end{theorem}
+
+\begin{leancode}
+structure HomologyLES (R : Type u) (A B C : Nat -> Type u)
+    [Ring R] [ChainComplex R A] [ChainComplex R B]
+    [ChainComplex R C]
+    (ses : ShortExactSequence R A B C) where
+  conn : HomologyConnecting R A B C ses
+  exact_at_B : ...
+  exact_at_C : ...
+  exact_at_A : ...
+
+noncomputable axiom homologyLES_exists
+    (ses : ShortExactSequence R A B C) :
+    HomologyLES R A B C ses
+\end{leancode}
+
+%% ====================================================================
+\subsection*{Historical Remarks}
+\index{algebraic topology!history}
+
+The fundamental group was introduced by Poincar\'{e} in ``Analysis Situs''
+(1895) as the first algebraic invariant of a topological space.  The
+systematic study of homology began with Noether's algebraic reformulation
+(1920s--1930s), which replaced Poincar\'{e}'s geometric intuitions with
+abstract group theory.  Cartan and Eilenberg's \textit{Homological Algebra}
+(1956) unified the scattered applications of chain complexes into a single
+coherent framework.
+
+The long exact sequence, which Bott and Tu called ``the spinal column of
+homological algebra,'' was used by Bott (1956) to compute the homotopy
+groups of classical Lie groups, leading to the celebrated Bott periodicity
+theorem.  In Witten's topological quantum field theory (1988), the boundary
+operator $\partial$ becomes the BRST operator $Q$ with $Q^2 = 0$, and
+homology classes (cycles modulo boundaries) correspond to physical
+observables (BRST-closed modulo BRST-exact).

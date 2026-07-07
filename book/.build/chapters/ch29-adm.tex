@@ -1,0 +1,427 @@
+% ch29-adm.tex — The ADM Formalism
+% Part V: Advanced Topics
+
+\chapter{The ADM Formalism}
+\label{ch:adm}
+
+\index{ADM formalism}
+\index{3+1 decomposition}
+\index{Hamiltonian formulation of GR}
+
+\begin{quote}
+\itshape
+``Time is what prevents everything from happening at once.''
+--- John Archibald Wheeler (attributed, c.~1990)
+\end{quote}
+
+\noindent
+The ADM (Arnowitt-Deser-Misner) formalism decomposes spacetime into spatial
+slices evolving in time, recasting general relativity as a Hamiltonian
+dynamical system.  The spacetime metric is split into a spatial metric
+$h_{ij}$ on each slice, the extrinsic curvature $K_{ij}$ measuring how each
+slice embeds in the ambient spacetime, a lapse function $N$ controlling the
+rate of proper time, and a shift vector $N^i$ controlling the spatial
+coordinate drift.  The Einstein equations decompose into constraint equations
+(Hamiltonian and momentum constraints) and evolution equations.
+
+This formulation leads directly to the Wheeler-DeWitt equation
+$\hat{H}\Psi[h] = 0$, the central equation of canonical quantum gravity.
+
+The source file is \leanfile{Relativity/ADM}.
+
+%% ============================================================
+\section{The ADM Decomposition Data}
+\label{sec:adm-data}
+\index{lapse function}
+\index{shift vector}
+\index{spatial metric}
+\index{extrinsic curvature}
+
+The ADM decomposition data packages the geometric quantities describing a
+foliation of spacetime by spatial hypersurfaces.
+
+\begin{definition}[ADM Data]
+\label{def:adm-data}
+For a spatial manifold $M$ of dimension $n$, the \emph{ADM data} consists of:
+\begin{enumerate}[label=(\roman*)]
+  \item The spatial metric $h_{ij} : (\text{Fin}\,n \to F) \to (\text{Fin}\,n
+    \to F) \to F$, symmetric.
+  \item The extrinsic curvature $K_{ij}$, symmetric: measures how the
+    spatial slice curves within the ambient $(n+1)$-dimensional spacetime.
+  \item The lapse function $N : M \to F$, positive: determines the rate at
+    which proper time elapses between adjacent slices.
+  \item The shift vector $N^i : M \to \text{Fin}\,n \to F$: determines how
+    spatial coordinates drift between adjacent slices.
+\end{enumerate}
+\end{definition}
+
+\begin{leancode}
+structure ADMData (M : Type u) (n : Nat) (F : Type u)
+    [OrderedField F] where
+  spatialMetric :
+    (Fin n -> F) -> (Fin n -> F) -> F
+  extrinsicCurvature :
+    (Fin n -> F) -> (Fin n -> F) -> F
+  lapse : M -> F
+  shift : M -> Fin n -> F
+  spatialMetric_symm :
+    forall (u v : Fin n -> F),
+    spatialMetric u v = spatialMetric v u
+  extrinsicCurvature_symm :
+    forall (u v : Fin n -> F),
+    extrinsicCurvature u v =
+    extrinsicCurvature v u
+  lapse_positive : forall (p : M),
+    OrderedField.lt (Semiring.zero : F)
+      (lapse p)
+\end{leancode}
+
+\leanref{Relativity/ADM}{53}
+
+The spacetime metric in ADM form is
+\[
+  ds^2 = -N^2\, dt^2 + h_{ij}(dx^i + N^i\, dt)(dx^j + N^j\, dt).
+\]
+\index{ADM metric decomposition}
+
+%% ============================================================
+\section{The Constraint Equations}
+\label{sec:adm-constraints}
+\index{Hamiltonian constraint}
+\index{momentum constraint}
+\index{Gauss equation}
+\index{Codazzi equation}
+
+The Einstein equations projected onto the unit normal to the spatial slice
+yield constraint equations that the ADM data must satisfy at each instant.
+Several geometric quantities are axiomatized:
+
+\begin{leancode}
+-- Trace of extrinsic curvature: K = h^{ij} K_{ij}
+noncomputable axiom extrinsicTrace
+    (adm : ADMData M n F) : F
+
+-- Full contraction: K_{ij} K^{ij}
+noncomputable axiom extrinsicFullContraction
+    (adm : ADMData M n F) : F
+
+-- Spatial scalar curvature: R(h)
+noncomputable axiom spatialScalarCurvature
+    (adm : ADMData M n F) : F
+
+-- Energy density: rho = T(n,n)
+noncomputable axiom energyDensity
+    (matter : StressEnergyTensor M F g)
+    (adm : ADMData M n F) : F
+
+-- Momentum density: j_i = -T(n, e_i)
+noncomputable axiom momentumDensity
+    (matter : StressEnergyTensor M F g)
+    (adm : ADMData M n F) : Fin n -> F
+\end{leancode}
+
+\leanref{Relativity/ADM}{86}
+
+\begin{theorem}[Hamiltonian Constraint]
+\label{thm:hamiltonian-constraint}
+\index{Hamiltonian constraint!equation}
+The $(0,0)$ component of the Einstein equations projected along the unit
+normal gives:
+\[
+  {}^{(n)}R + K^2 - K_{ij}K^{ij} = \kappa\, \rho
+\]
+where ${}^{(n)}R$ is the spatial scalar curvature, $K$ is the trace of
+$K_{ij}$, and $\rho$ is the energy density.
+\end{theorem}
+
+\begin{sidebyside}
+\begin{mathbox}
+The Hamiltonian constraint (Gauss equation):
+\[
+  R + K^2 - K_{ij}K^{ij} = \kappa\, \rho
+\]
+This is the energy constraint---it determines
+which initial data sets are consistent with
+the Einstein equations.
+\end{mathbox}
+\end{sidebyside}
+\sidegap
+\begin{sidebyside}
+\begin{leanbox}
+\begin{leancode}
+axiom hamiltonianConstraint
+  (ee : EinsteinEquationsN
+    (n + 1) M F g lc
+    ricci sc G matter)
+  (adm : ADMData M n F) :
+  Semiring.add
+    (spatialScalarCurvature adm)
+    (Semiring.add
+      (Semiring.mul
+        (extrinsicTrace adm)
+        (extrinsicTrace adm))
+      (Ring.neg
+        (extrinsicFullContraction
+          adm))) =
+  Semiring.mul ee.coupling
+    (energyDensity matter adm)
+\end{leancode}
+\end{leanbox}
+\end{sidebyside}
+
+\leanref{Relativity/ADM}{141}
+
+\begin{theorem}[Momentum Constraint]
+\label{thm:momentum-constraint}
+\index{momentum constraint!equation}
+The $(0,i)$ components of the Einstein equations give:
+\[
+  D_j K^j{}_i - D_i K = \kappa\, j_i
+\]
+where $D$ is the spatial covariant derivative and $j_i$ is the momentum
+density.
+\end{theorem}
+
+\begin{leancode}
+axiom momentumConstraint
+    (ee : EinsteinEquationsN (n + 1) M F g lc
+      ricci sc G matter)
+    (adm : ADMData M n F) (i : Fin n) :
+    Semiring.add (spatialDivK adm i)
+      (Ring.neg (spatialGradTrace adm i)) =
+    Semiring.mul ee.coupling
+      (momentumDensity matter adm i)
+\end{leancode}
+
+\leanref{Relativity/ADM}{171}
+
+%% ============================================================
+\section{Evolution Equations and Equivalence with Einstein}
+\label{sec:adm-evolution}
+\index{ADM evolution equations}
+\index{Einstein equations!equivalence with ADM}
+
+The evolution equation for the spatial metric relates its time derivative to
+the extrinsic curvature and the lapse/shift:
+
+\begin{theorem}[ADM Evolution Equation]
+\label{thm:adm-evolution}
+$\frac{\partial}{\partial t} h_{ij} = -2N K_{ij} + (\mathcal{L}_{\vec{N}} h)_{ij}$,
+where $\mathcal{L}_{\vec{N}}$ is the Lie derivative along the shift vector.
+\end{theorem}
+
+\begin{leancode}
+axiom adm_evolution (adm : ADMData M n F)
+    (p : M) (u v : Fin n -> F) :
+    spatialMetric_dot adm u v =
+      Semiring.add
+        (Ring.neg (Semiring.mul
+          (Semiring.add (adm.lapse p) (adm.lapse p))
+          (adm.extrinsicCurvature u v)))
+        (lieDeriv_shift adm p u v)
+\end{leancode}
+
+\leanref{Relativity/ADM}{200}
+
+The factor $N + N = 2N$ encodes the coefficient~$2$ without requiring
+literal natural number embedding.
+
+The fundamental equivalence theorem states that the ADM constraints and
+evolution equations are equivalent to the full Einstein equations:
+
+\begin{leancode}
+axiom einstein_from_adm
+    (adm : ADMData M n F) (coupling : F) :
+    (forall (p : M) (u v : Derivation M F p),
+      Semiring.add (G.einstein p u v)
+        (Semiring.mul coupling (g.inner p u v)) =
+      Semiring.mul coupling
+        (matter.T p u v)) ->
+    Semiring.add (spatialScalarCurvature adm)
+      (Semiring.add
+        (Semiring.mul (extrinsicTrace adm)
+          (extrinsicTrace adm))
+        (Ring.neg
+          (extrinsicFullContraction adm))) =
+    Semiring.mul coupling
+      (energyDensity matter adm)
+\end{leancode}
+
+\leanref{Relativity/ADM}{222}
+
+%% ============================================================
+\section{Hamiltonian Formulation and the Wheeler-DeWitt Equation}
+\label{sec:adm-hamiltonian}
+\index{conjugate momentum}
+\index{ADM Hamiltonian}
+\index{Wheeler-DeWitt equation}
+\index{superspace}
+\index{DeWitt supermetric}
+
+\subsection{Canonical variables}
+
+The conjugate momentum to the spatial metric is
+$\pi^{ij} = \sqrt{h}(K h^{ij} - K^{ij})$, axiomatized as:
+
+\begin{leancode}
+noncomputable axiom conjugateMomentum
+    (adm : ADMData M n F) :
+    (Fin n -> F) -> (Fin n -> F) -> F
+\end{leancode}
+
+\leanref{Relativity/ADM}{249}
+
+The ADM Hamiltonian constraint operator relates directly to the
+geometric quantities:
+
+\begin{leancode}
+axiom admHamiltonianConstraint_eq
+    (adm : ADMData M n F) (p : M) :
+    admHamiltonianConstraint adm p =
+    Semiring.add (spatialScalarCurvature adm)
+      (Semiring.add
+        (Semiring.mul (extrinsicTrace adm)
+          (extrinsicTrace adm))
+        (Ring.neg (extrinsicFullContraction adm)))
+\end{leancode}
+
+\leanref{Relativity/ADM}{270}
+
+\subsection{Superspace and the wave functional}
+
+Wheeler's \emph{superspace} is the configuration space for canonical
+quantum gravity: each point represents a Riemannian 3-metric on a spatial
+slice.
+
+\begin{leancode}
+structure Superspace (n : Nat) (F : Type u)
+    [OrderedField F] where
+  spatialMetric :
+    (Fin n -> F) -> (Fin n -> F) -> F
+  metric_symm : forall (u v : Fin n -> F),
+    spatialMetric u v = spatialMetric v u
+\end{leancode}
+
+\leanref{Relativity/ADM}{291}
+
+A wave functional $\Psi$ on superspace is the quantum state of geometry:
+
+\begin{leancode}
+structure WaveFunctional (n : Nat) (F : Type u)
+    [OrderedField F] where
+  psi : Superspace n F -> F
+\end{leancode}
+
+\leanref{Relativity/ADM}{305}
+
+\subsection{The Wheeler-DeWitt equation}
+
+The Wheeler-DeWitt equation $\hat{H}_{\text{WDW}} \Psi[h] = 0$ is the
+quantum Hamiltonian constraint.  It is the Schr\"odinger equation of
+quantum gravity, but with no external time parameter---the
+\emph{problem of time}.
+
+\begin{leancode}
+noncomputable axiom wheelerDeWittOperator
+    {n : Nat} {F : Type u} [OrderedField F]
+    (psi : WaveFunctional n F)
+    (h : Superspace n F) : F
+\end{leancode}
+
+\leanref{Relativity/ADM}{320}
+
+The semiclassical limit connects the Wheeler-DeWitt equation to classical
+general relativity:
+
+\begin{axiomenv}[Semiclassical Limit of Wheeler-DeWitt]
+\label{ax:wheeler-dewitt-semiclassical}
+\index{semiclassical limit}
+\index{WKB approximation}
+If $\Psi$ satisfies $\hat{H}_{\text{WDW}} \Psi = 0$ and has WKB form
+$\Psi = e^{iS/\hbar} \cdot \text{(corrections)}$, then $S$ satisfies the
+Hamilton-Jacobi equation of general relativity to leading order.
+\end{axiomenv}
+
+\begin{leancode}
+axiom wheeler_dewitt_semiclassical
+    (psi : WaveFunctional n F)
+    (h_constraint : forall (h : Superspace n F),
+      wheelerDeWittOperator psi h = Semiring.zero)
+    (S : Superspace n F -> F) :
+    exists (classical_error : Superspace n F -> F),
+      forall (h : Superspace n F),
+        wheelerDeWittOperator
+          { psi := fun h' =>
+            Semiring.add (S h')
+              (classical_error h') } h =
+        Semiring.zero
+\end{leancode}
+
+\leanref{Relativity/ADM}{342}
+
+\subsection{The DeWitt supermetric}
+
+The DeWitt supermetric defines the kinetic term in the Wheeler-DeWitt
+equation:
+\[
+  G^{ijkl} = \frac{1}{2}\sqrt{h}\bigl(h^{ik}h^{jl} + h^{il}h^{jk}
+    - h^{ij}h^{kl}\bigr).
+\]
+It endows superspace with a pseudo-Riemannian structure of Lorentzian
+signature: one negative direction per spatial point, corresponding to
+conformal deformations.
+
+\begin{leancode}
+noncomputable axiom deWittSupermetric
+    {n : Nat} {F : Type u} [OrderedField F]
+    (h : Superspace n F)
+    (delta_h1 delta_h2 :
+      (Fin n -> F) -> (Fin n -> F) -> F) : F
+\end{leancode}
+
+\leanref{Relativity/ADM}{363}
+
+\begin{theorem}[Indefiniteness of the DeWitt Supermetric]
+\label{thm:dewitt-indefinite}
+\index{DeWitt supermetric!indefiniteness}
+For $n = 3$, the DeWitt supermetric admits negative values:
+there exists a perturbation $\delta h$ with
+$G(\delta h, \delta h) < 0$.
+\end{theorem}
+
+\begin{leancode}
+axiom deWitt_supermetric_indefinite
+    {F : Type u} [OrderedField F] :
+    exists (h : Superspace 3 F)
+      (delta_h : (Fin 3 -> F)
+        -> (Fin 3 -> F) -> F),
+      OrderedField.lt
+        (deWittSupermetric h delta_h delta_h)
+        Semiring.zero
+\end{leancode}
+
+\leanref{Relativity/ADM}{373}
+
+This indefiniteness is physically significant: it reflects the conformal
+factor problem and makes the Wheeler-DeWitt equation hyperbolic rather
+than elliptic, with profound implications for quantum gravity.
+
+\bigskip
+\noindent\textbf{Historical remarks.}\index{Arnowitt, R.}\index{Deser, S.}
+\index{Misner, C.W.}\index{Wheeler, J.A.}\index{DeWitt, B.S.}
+The ADM formalism was developed by Arnowitt, Deser, and Misner in 1962 as
+part of the program to quantize gravity canonically.  The 3+1 decomposition
+reveals general relativity as a constrained Hamiltonian system: the lapse
+and shift are Lagrange multipliers enforcing the Hamiltonian and momentum
+constraints, and the physical degrees of freedom are the two graviton
+polarizations per spatial point.  DeWitt (1967) quantized this system by
+promoting the conjugate momenta to functional derivatives, obtaining the
+Wheeler-DeWitt equation $\hat{H}\Psi[h] = 0$.  Wheeler's vision of
+``superspace''---the infinite-dimensional space of all 3-geometries---as the
+arena for quantum gravity, and his observation that this equation contains
+no time, constitute the ``problem of time'' that remains one of the deepest
+open questions in quantum gravity.  The connection to the variational
+principle of Chapter~\ref{ch:einsteinHilbert} is direct: the ADM
+Hamiltonian is the Legendre transform of the Einstein-Hilbert Lagrangian,
+and the constraint equations are the Euler-Lagrange equations for the lapse
+and shift.

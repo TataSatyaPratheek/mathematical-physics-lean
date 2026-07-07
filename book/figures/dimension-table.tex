@@ -1,0 +1,160 @@
+% Dimension comparison table for Chapter 19 (Crown Jewel)
+% Requires: \usetikzlibrary{arrows.meta, calc, positioning}
+% Include with: \input{figures/dimension-table.tex}
+
+\begin{tikzpicture}[
+    >=Stealth,
+    % Column x-positions
+    every node/.style={font=\small, inner sep=0pt, outer sep=0pt},
+  ]
+
+  % ── Layout parameters ──
+  \def\rowH{1.25}       % row height
+  \def\headY{0.6}       % header row y-offset above row 0
+  \def\totalW{16.4}     % total table width
+  % Column centers (x-coordinates)
+  \def\colA{0.8}        % Dimension
+  \def\colB{3.2}        % Einstein tensor
+  \def\colC{5.8}        % Weyl tensor
+  \def\colD{8.8}        % Vacuum solutions
+  \def\colE{11.8}       % Grav. waves
+  \def\colF{14.4}       % DOF
+
+  % ── Color definitions ──
+  \definecolor{dimRed}{RGB}{240,128,128}       % n=2: no gravity
+  \definecolor{dimOrange}{RGB}{255,200,120}    % n=3: gravity, no waves
+  \definecolor{dimGreen}{RGB}{144,238,144}     % n=4: the sweet spot
+  \definecolor{dimTeal}{RGB}{160,220,210}      % n=5+: higher dimensions
+
+  % ── Background rows ──
+  % n=2 row (red tint)
+  \fill[dimRed!30, rounded corners=2pt]
+    (-0.1, -0.5*\rowH) rectangle (\totalW+0.1, 0.5*\rowH);
+  % n=3 row (orange tint)
+  \fill[dimOrange!30, rounded corners=2pt]
+    (-0.1, -1.5*\rowH) rectangle (\totalW+0.1, -0.5*\rowH);
+  % n=4 row (green, highlighted!)
+  \fill[dimGreen!40, rounded corners=2pt]
+    (-0.1, -2.5*\rowH) rectangle (\totalW+0.1, -1.5*\rowH);
+  % Special highlight border for n=4
+  \draw[ForestGreen!80!black, very thick, rounded corners=3pt]
+    (-0.15, -2.55*\rowH) rectangle (\totalW+0.15, -1.45*\rowH);
+  % n=5 row (teal tint)
+  \fill[dimTeal!30, rounded corners=2pt]
+    (-0.1, -3.5*\rowH) rectangle (\totalW+0.1, -2.5*\rowH);
+
+  % ── Header row ──
+  \fill[black!8, rounded corners=2pt]
+    (-0.1, \headY-0.35) rectangle (\totalW+0.1, \headY+0.45);
+
+  \node[font=\small\bfseries] at (\colA, \headY) {Dimension};
+  \node[font=\small\bfseries, align=center] at (\colB, \headY) {Einstein\\[-2pt]tensor};
+  \node[font=\small\bfseries, align=center] at (\colC, \headY) {Weyl\\[-2pt]tensor};
+  \node[font=\small\bfseries, align=center] at (\colD, \headY) {Vacuum\\[-2pt]solutions};
+  \node[font=\small\bfseries, align=center] at (\colE, \headY) {Gravitational\\[-2pt]waves};
+  \node[font=\small\bfseries, align=center] at (\colF, \headY) {DOF\\[-2pt]$\frac{n(n{-}3)}{2}$};
+
+  % ── Vertical separator lines ──
+  \foreach \xpos in {1.8, 4.4, 7.2, 10.2, 13.0} {
+    \draw[black!15, thin] (\xpos, \headY+0.45) -- (\xpos, -3.5*\rowH);
+  }
+
+  % ── Horizontal separator lines ──
+  \foreach \ypos in {-0.5, -1.5, -2.5} {
+    \draw[black!12, thin] (-0.1, \ypos*\rowH) -- (\totalW+0.1, \ypos*\rowH);
+  }
+
+  % ═══════════════════════════════════
+  % Row n=2
+  % ═══════════════════════════════════
+  \node[font=\normalsize\bfseries, text=BrickRed!80!black] at (\colA, 0)
+    {$n = 2$};
+  \node[text=BrickRed!70!black] at (\colB, 0) {Vanishes};
+  \node[text=black!50] at (\colC, 0) {N/A};
+  \node[text=BrickRed!70!black, align=center] at (\colD, 0)
+    {All metrics};
+  \node[font=\bfseries, text=BrickRed!70!black] at (\colE, 0) {No};
+  % DOF badge
+  \node[fill=BrickRed!60, text=white, font=\small\bfseries,
+        rounded corners=3pt, inner sep=3pt, minimum width=1.2cm]
+    at (\colF, 0) {$-1$};
+
+  % ═══════════════════════════════════
+  % Row n=3
+  % ═══════════════════════════════════
+  \node[font=\normalsize\bfseries, text=Goldenrod!80!black] at (\colA, -\rowH)
+    {$n = 3$};
+  \node[text=Goldenrod!70!black] at (\colB, -\rowH) {Non-trivial};
+  \node[text=Goldenrod!70!black] at (\colC, -\rowH) {Vanishes};
+  \node[text=Goldenrod!70!black, align=center] at (\colD, -\rowH)
+    {Only flat};
+  \node[font=\bfseries, text=Goldenrod!80!black] at (\colE, -\rowH) {No};
+  \node[fill=Goldenrod!70, text=white, font=\small\bfseries,
+        rounded corners=3pt, inner sep=3pt, minimum width=1.2cm]
+    at (\colF, -\rowH) {$0$};
+
+  % ═══════════════════════════════════
+  % Row n=4 (THE ROW -- our universe!)
+  % ═══════════════════════════════════
+  \node[font=\large\bfseries, text=ForestGreen!80!black] at (\colA, -2*\rowH)
+    {$n = 4$};
+  \node[font=\small\bfseries, text=ForestGreen!70!black] at (\colB, -2*\rowH)
+    {Non-trivial};
+  \node[font=\small\bfseries, text=ForestGreen!70!black] at (\colC, -2*\rowH)
+    {Non-trivial};
+  \node[text=ForestGreen!70!black, align=center, font=\small\bfseries]
+    at (\colD, -2*\rowH) {Schwarzschild,\\[-1pt]Kerr, \ldots};
+  % "YES!" with star decoration
+  \node[font=\large\bfseries, text=ForestGreen!80!black] at (\colE, -2*\rowH)
+    {YES!};
+  \node[fill=ForestGreen!70, text=white, font=\normalsize\bfseries,
+        rounded corners=3pt, inner sep=4pt, minimum width=1.2cm]
+    at (\colF, -2*\rowH) {$2$};
+
+  % Star annotation for n=4
+  \node[font=\scriptsize\itshape, text=ForestGreen!60!black]
+    at (\colA+0.0, -2*\rowH-0.42) {our universe};
+
+  % ═══════════════════════════════════
+  % Row n=5
+  % ═══════════════════════════════════
+  \node[font=\normalsize\bfseries, text=Teal!80!black] at (\colA, -3*\rowH)
+    {$n = 5$};
+  \node[text=Teal!70!black] at (\colB, -3*\rowH) {Non-trivial};
+  \node[text=Teal!70!black] at (\colC, -3*\rowH) {Non-trivial};
+  \node[text=Teal!70!black, align=center] at (\colD, -3*\rowH)
+    {Black strings,\\[-1pt]black rings};
+  \node[font=\bfseries, text=Teal!70!black] at (\colE, -3*\rowH) {Yes};
+  \node[fill=Teal!60, text=white, font=\small\bfseries,
+        rounded corners=3pt, inner sep=3pt, minimum width=1.2cm]
+    at (\colF, -3*\rowH) {$5$};
+
+  % ═══════════════════════════════════
+  % Bottom annotations
+  % ═══════════════════════════════════
+
+  % Trend arrow on the right
+  \draw[->, very thick, black!30]
+    (\totalW+0.8, 0) -- (\totalW+0.8, -3*\rowH)
+    node[midway, right, font=\scriptsize\itshape, text=black!50, align=left]
+    {increasing\\complexity};
+
+  % Left-side physics labels
+  \node[font=\scriptsize\bfseries, text=BrickRed!60!black, rotate=90]
+    at (-0.7, 0) {trivial};
+  \node[font=\scriptsize\bfseries, text=Goldenrod!70!black, rotate=90]
+    at (-0.7, -\rowH) {topological};
+  \node[font=\scriptsize\bfseries, text=ForestGreen!70!black, rotate=90]
+    at (-0.7, -2*\rowH) {dynamical};
+  \node[font=\scriptsize\bfseries, text=Teal!60!black, rotate=90]
+    at (-0.7, -3*\rowH) {rich};
+
+  % Caption-like note at bottom
+  \node[font=\footnotesize\itshape, text=black!60, align=center]
+    at (0.5*\totalW, -3*\rowH - 0.85)
+    {The number of independent gravitational wave polarizations
+     equals $\frac{n(n-3)}{2}$, which first becomes\\[1pt]
+     positive at $n=4$ --- explaining why our four-dimensional
+     universe is the \emph{simplest} setting with gravitational radiation.};
+
+\end{tikzpicture}

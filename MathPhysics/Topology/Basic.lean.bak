@@ -1,0 +1,290 @@
+/-
+  Point-set topology.
+
+  TopologicalSpace, continuous maps, homeomorphisms,
+  and core topological theorems proven.
+-/
+
+namespace MathPhysics
+
+universe u v
+
+/-- A topological space defined by a predicate on sets (subsets as predicates). -/
+class TopologicalSpace (α : Type u) where
+  IsOpen : (α → Prop) → Prop
+  isOpen_univ : IsOpen (fun _ => True)
+  isOpen_inter : ∀ (s t : α → Prop), IsOpen s → IsOpen t →
+    IsOpen (fun x => s x ∧ t x)
+  isOpen_sUnion : ∀ (S : (α → Prop) → Prop),
+    (∀ (s : α → Prop), S s → IsOpen s) →
+    IsOpen (fun x => ∃ (s : α → Prop), S s ∧ s x)
+
+namespace TopologicalSpace
+
+variable {α : Type u} [TopologicalSpace α]
+
+/-- The empty set is open. -/
+theorem isOpen_empty : IsOpen (fun (_ : α) => False) := by
+  have h : (fun (_ : α) => False) = (fun x => ∃ (s : α → Prop), False ∧ s x) := by
+    funext x; apply propext; constructor
+    · intro hf; exact False.elim hf
+    · intro ⟨_, hf, _⟩; exact False.elim hf
+  rw [h]
+  exact isOpen_sUnion (fun _ => False) (fun _ hf => False.elim hf)
+
+/-- A set is closed iff its complement is open. -/
+def IsClosed (s : α → Prop) : Prop :=
+  IsOpen (fun x => ¬ s x)
+
+theorem isClosed_empty : IsClosed (fun (_ : α) => False) := by
+  show IsOpen (fun (_ : α) => ¬ False)
+  have h : (fun (_ : α) => ¬ False) = (fun _ => True) := by
+    funext _; apply propext; constructor
+    · intro _; trivial
+    · intro _ hf; exact False.elim hf
+  rw [h]; exact isOpen_univ
+
+theorem isClosed_univ : IsClosed (fun (_ : α) => True) := by
+  show IsOpen (fun (_ : α) => ¬ True)
+  have h : (fun (_ : α) => ¬ True) = (fun _ => False) := by
+    funext _; apply propext; constructor
+    · intro hnt; exact hnt trivial
+    · intro hf; exact False.elim hf
+  rw [h]; exact isOpen_empty
+
+end TopologicalSpace
+
+/-- A continuous map between topological spaces. -/
+structure ContinuousMap (α : Type u) (β : Type v)
+    [TopologicalSpace α] [TopologicalSpace β] where
+  toFun : α → β
+  continuous : ∀ (s : β → Prop), TopologicalSpace.IsOpen s →
+    TopologicalSpace.IsOpen (fun x => s (toFun x))
+
+namespace ContinuousMap
+
+variable {α : Type u} {β : Type v}
+  [TopologicalSpace α] [TopologicalSpace β]
+
+def comp {γ : Type v} [TopologicalSpace γ]
+    (g : ContinuousMap β γ) (f : ContinuousMap α β) : ContinuousMap α γ where
+  toFun := g.toFun ∘ f.toFun
+  continuous := fun s hs => f.continuous _ (g.continuous s hs)
+
+def id : ContinuousMap α α where
+  toFun := _root_.id
+  continuous := fun _ hs => hs
+
+/-- Composing with the identity on the left is a no-op. -/
+theorem id_comp (f : ContinuousMap α β) : comp id f = f := rfl
+
+/-- Composition of continuous maps is associative. -/
+theorem comp_assoc {γ δ : Type v} [TopologicalSpace γ] [TopologicalSpace δ]
+    (h : ContinuousMap γ δ) (g : ContinuousMap β γ) (f : ContinuousMap α β) :
+    comp h (comp g f) = comp (comp h g) f := rfl
+
+end ContinuousMap
+
+/-- A homeomorphism between topological spaces. -/
+structure Homeomorphism (α : Type u) (β : Type v)
+    [TopologicalSpace α] [TopologicalSpace β] where
+  toFun : α → β
+  invFun : β → α
+  left_inv : ∀ (a : α), invFun (toFun a) = a
+  right_inv : ∀ (b : β), toFun (invFun b) = b
+  continuous_toFun : ∀ (s : β → Prop), TopologicalSpace.IsOpen s →
+    TopologicalSpace.IsOpen (fun x => s (toFun x))
+  continuous_invFun : ∀ (s : α → Prop), TopologicalSpace.IsOpen s →
+    TopologicalSpace.IsOpen (fun x => s (invFun x))
+
+/-- The discrete topology: every set is open. -/
+def discreteTopology (α : Type u) : TopologicalSpace α where
+  IsOpen := fun _ => True
+  isOpen_univ := trivial
+  isOpen_inter := fun _ _ _ _ => trivial
+  isOpen_sUnion := fun _ _ => trivial
+
+/-- The indiscrete topology: only ∅ and the whole space are open.
+    Open sets are exactly those that are either empty or the whole space. -/
+def indiscreteTopology (α : Type u) : TopologicalSpace α where
+  IsOpen := fun s => (∀ x, ¬ s x) ∨ (∀ x, s x)
+  isOpen_univ := Or.inr (fun _ => trivial)
+  isOpen_inter := fun s t hs ht => by
+    cases hs with
+    | inl hs => exact Or.inl (fun x ⟨hsx, _⟩ => hs x hsx)
+    | inr hs =>
+      cases ht with
+      | inl ht => exact Or.inl (fun x ⟨_, htx⟩ => ht x htx)
+      | inr ht => exact Or.inr (fun x => ⟨hs x, ht x⟩)
+  isOpen_sUnion := fun S hS => by
+    -- Either all sets in S are empty (union is empty)
+    -- or some set in S is nonempty, hence full (union is full).
+    by_cases h : ∃ (s : α → Prop), S s ∧ ∃ x, s x
+    · -- Some set s in S is nonempty
+      obtain ⟨s, hs_mem, x, hsx⟩ := h
+      have hs_open := hS s hs_mem
+      cases hs_open with
+      | inl hs_empty => exact absurd hsx (hs_empty x)
+      | inr hs_full => exact Or.inr (fun y => ⟨s, hs_mem, hs_full y⟩)
+    · -- No set in S is nonempty, so all are empty
+      have h_all_empty : ∀ (s : α → Prop), S s → ∀ x, ¬ s x := by
+        intro s hs_mem x hsx
+        exact h ⟨s, hs_mem, x, hsx⟩
+      exact Or.inl (fun x ⟨s, hs_mem, hsx⟩ => h_all_empty s hs_mem x hsx)
+
+/-- Product topology on α × β. -/
+def productTopology (α : Type u) (β : Type u)
+    [TopologicalSpace α] [TopologicalSpace β] : TopologicalSpace (α × β) where
+  IsOpen := fun s => ∀ (p : α × β), s p →
+    ∃ (u : α → Prop) (v : β → Prop),
+      TopologicalSpace.IsOpen u ∧ TopologicalSpace.IsOpen v ∧
+      u p.1 ∧ v p.2 ∧ ∀ (q : α × β), u q.1 → v q.2 → s q
+  isOpen_univ := fun p _ =>
+    ⟨fun _ => True, fun _ => True,
+     TopologicalSpace.isOpen_univ, TopologicalSpace.isOpen_univ,
+     trivial, trivial, fun _ _ _ => trivial⟩
+  isOpen_inter := fun s t hs ht p ⟨hsp, htp⟩ => by
+    obtain ⟨us, vs, hus, hvs, hus_p, hvs_p, hs_sub⟩ := hs p hsp
+    obtain ⟨ut, vt, hut, hvt, hut_p, hvt_p, ht_sub⟩ := ht p htp
+    exact ⟨fun a => us a ∧ ut a, fun b => vs b ∧ vt b,
+           TopologicalSpace.isOpen_inter us ut hus hut,
+           TopologicalSpace.isOpen_inter vs vt hvs hvt,
+           ⟨hus_p, hut_p⟩, ⟨hvs_p, hvt_p⟩,
+           fun q ⟨hq1s, hq1t⟩ ⟨hq2s, hq2t⟩ =>
+             ⟨hs_sub q hq1s hq2s, ht_sub q hq1t hq2t⟩⟩
+  isOpen_sUnion := fun S hS p ⟨s, hs_mem, hsp⟩ => by
+    obtain ⟨u, v, hu, hv, hu_p, hv_p, h_sub⟩ := hS s hs_mem p hsp
+    exact ⟨u, v, hu, hv, hu_p, hv_p,
+           fun q hq1 hq2 => ⟨s, hs_mem, h_sub q hq1 hq2⟩⟩
+
+namespace Homeomorphism
+
+variable {α : Type u} {β : Type v}
+  [TopologicalSpace α] [TopologicalSpace β]
+
+/-- The identity homeomorphism. -/
+def id : Homeomorphism α α where
+  toFun := _root_.id
+  invFun := _root_.id
+  left_inv := fun _ => rfl
+  right_inv := fun _ => rfl
+  continuous_toFun := fun _ hs => hs
+  continuous_invFun := fun _ hs => hs
+
+/-- The inverse of a homeomorphism. -/
+def symm (h : Homeomorphism α β) : Homeomorphism β α where
+  toFun := h.invFun
+  invFun := h.toFun
+  left_inv := h.right_inv
+  right_inv := h.left_inv
+  continuous_toFun := h.continuous_invFun
+  continuous_invFun := h.continuous_toFun
+
+/-- Composition of homeomorphisms: if α ≅ β and β ≅ γ then α ≅ γ. -/
+def trans {γ : Type v} [TopologicalSpace γ]
+    (h₁ : Homeomorphism α β) (h₂ : Homeomorphism β γ) : Homeomorphism α γ where
+  toFun := h₂.toFun ∘ h₁.toFun
+  invFun := h₁.invFun ∘ h₂.invFun
+  left_inv := fun a => by
+    show h₁.invFun (h₂.invFun (h₂.toFun (h₁.toFun a))) = a
+    rw [h₂.left_inv, h₁.left_inv]
+  right_inv := fun c => by
+    show h₂.toFun (h₁.toFun (h₁.invFun (h₂.invFun c))) = c
+    rw [h₁.right_inv, h₂.right_inv]
+  continuous_toFun := fun s hs => h₁.continuous_toFun _ (h₂.continuous_toFun s hs)
+  continuous_invFun := fun s hs => h₂.continuous_invFun _ (h₁.continuous_invFun s hs)
+
+/-- Applying symm twice gives back the original homeomorphism
+    (pointwise on the forward map). -/
+theorem symm_symm (h : Homeomorphism α β) :
+    (h.symm).symm.toFun = h.toFun := rfl
+
+/-- A homeomorphism gives a continuous map in the forward direction. -/
+def toContinuousMap (h : Homeomorphism α β) : ContinuousMap α β where
+  toFun := h.toFun
+  continuous := h.continuous_toFun
+
+end Homeomorphism
+
+/-- Composition of continuous functions is continuous. -/
+theorem continuous_comp {α : Type u} {β : Type v} {γ : Type v}
+    [TopologicalSpace α] [TopologicalSpace β] [TopologicalSpace γ]
+    {f : α → β} {g : β → γ}
+    (hf : ∀ (s : β → Prop), TopologicalSpace.IsOpen s →
+      TopologicalSpace.IsOpen (fun x => s (f x)))
+    (hg : ∀ (s : γ → Prop), TopologicalSpace.IsOpen s →
+      TopologicalSpace.IsOpen (fun x => s (g x))) :
+    ∀ (s : γ → Prop), TopologicalSpace.IsOpen s →
+      TopologicalSpace.IsOpen (fun x => s (g (f x))) :=
+  fun s hs => hf _ (hg s hs)
+
+/-- The subspace topology on a subset A ⊆ α. A set s in the subtype is open iff
+    there exists an open set u in α such that s agrees with u restricted to A. -/
+def subspaceTopology (α : Type u) [TopologicalSpace α] (A : α → Prop) :
+    TopologicalSpace {x : α // A x} where
+  IsOpen := fun s => ∃ u, TopologicalSpace.IsOpen u ∧
+    ∀ x : {x // A x}, s x ↔ u x.val
+  isOpen_univ := by
+    exact ⟨fun _ => True, TopologicalSpace.isOpen_univ, fun _ => ⟨fun _ => trivial, fun _ => trivial⟩⟩
+  isOpen_inter := fun s t hs ht => by
+    obtain ⟨u, hu_open, hu_eq⟩ := hs
+    obtain ⟨v, hv_open, hv_eq⟩ := ht
+    exact ⟨fun x => u x ∧ v x,
+           TopologicalSpace.isOpen_inter u v hu_open hv_open,
+           fun x => ⟨fun ⟨hsx, htx⟩ => ⟨(hu_eq x).mp hsx, (hv_eq x).mp htx⟩,
+                     fun ⟨hux, hvx⟩ => ⟨(hu_eq x).mpr hux, (hv_eq x).mpr hvx⟩⟩⟩
+  isOpen_sUnion := fun S hS => by
+    -- For each s in S, choose a witness open set in α
+    have h_wit : ∀ s, S s → ∃ u, TopologicalSpace.IsOpen u ∧
+        ∀ x : {x // A x}, s x ↔ u x.val := hS
+    -- The union of those open sets works
+    refine ⟨fun a => ∃ u, (∃ s, S s ∧ TopologicalSpace.IsOpen u ∧
+        (∀ x : {x // A x}, s x ↔ u x.val)) ∧ u a, ?_, ?_⟩
+    · -- This set is open as a union of open sets
+      apply TopologicalSpace.isOpen_sUnion
+      intro u ⟨s, _, hu_open, _⟩
+      exact hu_open
+    · intro x
+      constructor
+      · -- s union → exists open u
+        intro ⟨s, hs_mem, hsx⟩
+        obtain ⟨u, hu_open, hu_eq⟩ := h_wit s hs_mem
+        exact ⟨u, ⟨s, hs_mem, hu_open, hu_eq⟩, (hu_eq x).mp hsx⟩
+      · -- exists open u → s union
+        intro ⟨u, ⟨s, hs_mem, _, hu_eq⟩, hux⟩
+        exact ⟨s, hs_mem, (hu_eq x).mpr hux⟩
+
+/-- A topological space is compact if every open cover has a finite subcover.
+    We express this via the finite intersection property: if every finite
+    subcollection of closed sets has nonempty intersection, then the whole
+    collection has nonempty intersection. -/
+class CompactSpace (α : Type u) [TopologicalSpace α] : Prop where
+  /-- Every open cover of the whole space has a finite subcover.
+      Stated contrapositively: if the union of all sets in S is the whole space,
+      then there exists a finite subset that also covers. We use a direct
+      axiom rather than encoding finiteness via lists. -/
+  compact : ∀ (S : (α → Prop) → Prop),
+    (∀ s, S s → TopologicalSpace.IsOpen s) →
+    (∀ x, ∃ s, S s ∧ s x) →
+    ∃ (n : Nat) (cover : Fin n → (α → Prop)),
+      (∀ i, S (cover i)) ∧ (∀ x, ∃ i, cover i x)
+
+/-- A topological space is connected if it cannot be partitioned into
+    two disjoint nonempty open sets. -/
+class ConnectedSpace (α : Type u) [TopologicalSpace α] : Prop where
+  /-- If the space is the union of two disjoint open sets, one must be empty. -/
+  connected : ∀ (u v : α → Prop),
+    TopologicalSpace.IsOpen u → TopologicalSpace.IsOpen v →
+    (∀ x, u x ∨ v x) →
+    (∀ x, ¬(u x ∧ v x)) →
+    (∀ x, ¬ u x) ∨ (∀ x, ¬ v x)
+
+/-- A topological space is Hausdorff (T₂) if distinct points have
+    disjoint open neighbourhoods. -/
+class HausdorffSpace (α : Type u) [TopologicalSpace α] : Prop where
+  t2 : ∀ (x y : α), ¬(x = y) →
+    ∃ (u v : α → Prop),
+      TopologicalSpace.IsOpen u ∧ TopologicalSpace.IsOpen v ∧
+      u x ∧ v y ∧ (∀ z, ¬(u z ∧ v z))
+
+end MathPhysics

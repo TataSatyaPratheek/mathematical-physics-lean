@@ -1,0 +1,386 @@
+% appC-dependencies.tex — Module Dependency Diagrams
+% Appendix C of Mathematical Physics in Lean 4
+
+\chapter{Module Dependencies}
+\label{app:deps}
+
+\begin{quote}
+\itshape
+``Mathematics is not a deductive science---that's a cliche. When you
+try to prove a theorem, you don't just list the hypotheses, and then
+start to reason. What you do is trial and error, experimentation,
+guesswork.'' --- Paul Halmos
+\end{quote}
+
+\noindent
+This appendix describes the dependency structure of the 63 Lean~4
+source files comprising the \texttt{MathPhysics} library. Understanding
+these dependencies is essential for navigating the codebase: each file
+may be read and modified independently once its prerequisites are in
+place.
+
+The root file \texttt{MathPhysics.lean} imports all modules, but the
+internal dependency graph is considerably more refined. We describe it
+here in terms of six major chains, corresponding to the thematic
+divisions of the book.
+
+
+%% =====================================================================
+\section{Overview of the Dependency Graph}
+\label{sec:deps-overview}
+
+The formalization is organized into eight top-level directories:
+
+\begin{center}
+\begin{tabular}{lrl}
+\toprule
+\textbf{Directory} & \textbf{Files} & \textbf{Purpose} \\
+\midrule
+\texttt{Algebra/}           & 11 & Algebraic foundations \\
+\texttt{Topology/}          &  1 & Point-set topology \\
+\texttt{SmoothManifolds/}   &  4 & Charts, tangent spaces, geometric structures \\
+\texttt{DifferentialForms}  &  1 & Exterior algebra on manifolds \\
+\texttt{FibreBundles/}      &  3 & Fibre and principal bundles \\
+\texttt{GaugeTheory/}       &  2 & Yang--Mills and covariant derivatives \\
+\texttt{AlgebraicTopology/} &  5 & Homology, cohomology, Chern--Weil \\
+\texttt{TDA/}               &  1 & Simplicial complexes \\
+\texttt{CategoryTheory/}    &  2 & Categories and physics categories \\
+\texttt{TypeTheory/}        &  1 & Type-theoretic foundations \\
+\texttt{HoTT/}              &  1 & Homotopy type theory \\
+\texttt{Relativity/}        & 31 & Special and general relativity \\
+\midrule
+\textbf{Total}              & \textbf{63} & \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+
+%% =====================================================================
+\section{The Algebraic Foundation Chain}
+\label{sec:deps-algebra}
+
+The algebraic hierarchy forms the bedrock of the entire formalization.
+Every module in the \texttt{Relativity/} directory ultimately depends
+on these files.
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.7cm and 1.5cm,
+  every node/.style={draw, rounded corners, minimum width=2.5cm,
+    minimum height=0.7cm, font=\small\ttfamily, fill=blue!8},
+  arr/.style={-{Stealth[length=5pt]}, thick}
+]
+  \node (grp) {Group};
+  \node (ring) [right=of grp] {Ring};
+  \node (of) [right=of ring] {OrderedField};
+  \node (mod) [below=of ring] {Module};
+  \node (fv) [right=of mod] {FinVec};
+  \node (qf) [below=of fv] {QuadraticForm};
+  \node (la) [below=of mod] {LieAlgebra};
+  \node (lg) [below=of la] {LieGroup};
+  \node (rep) [right=of la] {Representation};
+  \node (cl) [right=of qf] {CliffordAlgebra};
+  \node (sa) [below=of cl] {SuperAlgebra};
+
+  \draw[arr] (grp) -- (ring);
+  \draw[arr] (ring) -- (of);
+  \draw[arr] (ring) -- (mod);
+  \draw[arr] (mod) -- (fv);
+  \draw[arr] (fv) -- (qf);
+  \draw[arr] (la) -- (lg);
+  \draw[arr] (mod) -- (la);
+  \draw[arr] (la) -- (rep);
+  \draw[arr] (qf) -- (cl);
+  \draw[arr] (cl) -- (sa);
+  \draw[arr] (grp) to[bend left=15] (la);
+\end{tikzpicture}
+\end{center}
+
+\noindent
+The key design decision is the \emph{linear} algebraic hierarchy:
+\[
+  \text{Semiring} \to \text{Ring} \to \text{CommutativeRing}
+  \to \text{IntegralDomain} \to \text{Field} \to \text{OrderedField}
+\]
+with \lean{OrderedField} extending only \lean{Field} (not
+\lean{OrderedRing}) to avoid diamond inheritance problems in Lean's
+type-class system. The \lean{Module} type class is parameterized by a
+ring \lean{R} and a carrier type \lean{M}, and \lean{FinVec n F}
+provides the concrete model $F^n$.
+
+
+%% =====================================================================
+\section{The Topology and Geometry Chain}
+\label{sec:deps-topology}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.7cm and 1.8cm,
+  every node/.style={draw, rounded corners, minimum width=2.8cm,
+    minimum height=0.7cm, font=\small\ttfamily, fill=green!8},
+  arr/.style={-{Stealth[length=5pt]}, thick}
+]
+  \node (top) {Topology/Basic};
+  \node (chart) [right=of top] {Chart};
+  \node (ts) [right=of chart] {TangentSpace};
+  \node (gs) [below=of ts] {GeometricStructures};
+  \node (df) [below=of chart] {DifferentialForms};
+  \node (fb) [below=of df] {FibreBundles/Basic};
+  \node (pr) [right=of fb] {Principal};
+  \node (conn) [right=of pr] {Connection};
+  \node (ym) [below=of fb] {YangMills};
+  \node (cd) [right=of ym] {CovariantDerivative};
+  \node (gb) [below=of gs] {GaussBonnet};
+
+  \draw[arr] (top) -- (chart);
+  \draw[arr] (chart) -- (ts);
+  \draw[arr] (ts) -- (gs);
+  \draw[arr] (chart) -- (df);
+  \draw[arr] (ts) -- (df);
+  \draw[arr] (df) -- (fb);
+  \draw[arr] (fb) -- (pr);
+  \draw[arr] (pr) -- (conn);
+  \draw[arr] (fb) -- (ym);
+  \draw[arr] (conn) -- (cd);
+  \draw[arr] (gs) -- (gb);
+\end{tikzpicture}
+\end{center}
+
+
+%% =====================================================================
+\section{The Special Relativity Chains}
+\label{sec:deps-sr}
+
+Two parallel chains formalize special relativity: one in the
+physically natural dimension $n = 4$, and one in arbitrary
+dimension~$n$.
+
+\subsection{4-Dimensional special relativity}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.7cm and 2cm,
+  every node/.style={draw, rounded corners, minimum width=3cm,
+    minimum height=0.7cm, font=\small\ttfamily, fill=orange!10},
+  arr/.style={-{Stealth[length=5pt]}, thick}
+]
+  \node (m4) {Minkowski4};
+  \node (l4) [right=of m4] {Lorentz4};
+  \node (sr4) [right=of l4] {SpecialRelativity4};
+
+  \draw[arr] (m4) -- (l4);
+  \draw[arr] (l4) -- (sr4);
+\end{tikzpicture}
+\end{center}
+
+\noindent
+\texttt{Minkowski4} defines the Minkowski metric $\eta =
+\diag(-1,+1,+1,+1)$ on $F^4$. \texttt{Lorentz4} constructs the
+Lorentz group $\mathrm{O}(1,3)$ as matrices preserving~$\eta$.
+\texttt{SpecialRelativity4} derives the physical consequences:
+time dilation, length contraction, velocity addition, and $E = mc^2$.
+
+\subsection{$n$-Dimensional special relativity}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.7cm and 1.5cm,
+  every node/.style={draw, rounded corners, minimum width=2.8cm,
+    minimum height=0.7cm, font=\small\ttfamily, fill=orange!10},
+  arr/.style={-{Stealth[length=5pt]}, thick}
+]
+  \node (mn) {MinkowskiN};
+  \node (ln) [right=of mn] {LorentzN};
+  \node (srn) [right=of ln] {SpecialRelativityN};
+  \node (lc) [below=of ln] {LorentzClassification};
+  \node (pn) [below=of srn] {Poincare};
+  \node (pa) [right=of pn] {PoincareAlgebra};
+
+  \draw[arr] (mn) -- (ln);
+  \draw[arr] (ln) -- (srn);
+  \draw[arr] (ln) -- (lc);
+  \draw[arr] (srn) -- (pn);
+  \draw[arr] (pn) -- (pa);
+\end{tikzpicture}
+\end{center}
+
+
+%% =====================================================================
+\section{The General Relativity Chains}
+\label{sec:deps-gr}
+
+\subsection{4-Dimensional general relativity}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.7cm and 1.5cm,
+  every node/.style={draw, rounded corners, minimum width=3.2cm,
+    minimum height=0.7cm, font=\small\ttfamily, fill=red!8},
+  arr/.style={-{Stealth[length=5pt]}, thick}
+]
+  \node (pr) {PseudoRiemannian};
+  \node (lc) [right=of pr] {LeviCivita};
+  \node (curv) [right=of lc] {Curvature};
+  \node (e4) [right=of curv] {Einstein4};
+
+  \draw[arr] (pr) -- (lc);
+  \draw[arr] (lc) -- (curv);
+  \draw[arr] (curv) -- (e4);
+\end{tikzpicture}
+\end{center}
+
+\subsection{$n$-Dimensional general relativity}
+
+The $n$-dimensional chain is the most extensive, with numerous
+branches for advanced topics.
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.8cm and 1.2cm,
+  every node/.style={draw, rounded corners, minimum width=2.5cm,
+    minimum height=0.6cm, font=\scriptsize\ttfamily, fill=red!8},
+  arr/.style={-{Stealth[length=4pt]}, thick}
+]
+  \node (prn) {PseudoRiemannianN};
+  \node (cn) [right=of prn] {CurvatureN};
+  \node (en) [right=of cn] {EinsteinN};
+
+  \node (geo) [below=0.9cm of prn] {Geodesics};
+  \node (ld) [below=0.9cm of cn] {LieDerivative};
+  \node (cf) [below=0.9cm of en] {ConformalGeometry};
+
+  \node (mm) [below=1.8cm of prn] {MinkowskiManifold};
+  \node (cart) [below=1.8cm of cn] {CartanFormulation};
+  \node (fb) [below=1.8cm of en] {FrameBundle};
+
+  \node (eh) [below=2.7cm of prn] {EinsteinHilbert};
+  \node (no) [below=2.7cm of cn] {Noether};
+  \node (sb) [below=2.7cm of en] {SpinorBundle};
+
+  \node (sch) [below=3.6cm of prn] {Schwarzschild};
+  \node (cos) [below=3.6cm of cn] {Cosmology};
+  \node (cs) [below=3.6cm of en] {CausalStructure};
+
+  \node (sing) [below=4.5cm of cn] {SingularityTheorems};
+  \node (adm) [below=4.5cm of prn] {ADM};
+  \node (bht) [below=4.5cm of en] {BlackHoleThermo};
+
+  \draw[arr] (prn) -- (cn);
+  \draw[arr] (cn) -- (en);
+  \draw[arr] (cn) -- (geo);
+  \draw[arr] (cn) -- (ld);
+  \draw[arr] (en) -- (cf);
+  \draw[arr] (cn) -- (mm);
+  \draw[arr] (cn) -- (cart);
+  \draw[arr] (cn) -- (fb);
+  \draw[arr] (cn) -- (eh);
+  \draw[arr] (en) -- (no);
+  \draw[arr] (cn) -- (sb);
+  \draw[arr] (cn) -- (sch);
+  \draw[arr] (cn) -- (cos);
+  \draw[arr] (cn) -- (cs);
+  \draw[arr] (cs) -- (sing);
+  \draw[arr] (cn) -- (adm);
+  \draw[arr] (sch) -- (bht);
+\end{tikzpicture}
+\end{center}
+
+\noindent
+The central node is \texttt{CurvatureN}, which defines the Riemann,
+Ricci, and scalar curvature tensors in $n$ dimensions. Nearly every
+advanced module depends on it. The \texttt{EinsteinN} module adds the
+Einstein and Weyl tensors, while the remaining modules branch out into
+specific physical and geometric topics.
+
+
+%% =====================================================================
+\section{Bridge Modules}
+\label{sec:deps-bridge}
+
+Several modules serve as \emph{bridges} connecting different parts
+of the formalization:
+
+\begin{description}[style=nextline]
+  \item[\texttt{MinkowskiManifold}]
+    Connects special relativity (flat Minkowski space) with general
+    relativity (pseudo-Riemannian manifolds) by showing that
+    Minkowski space is a special case of a pseudo-Riemannian manifold
+    with vanishing curvature.
+
+  \item[\texttt{CartanFormulation}]
+    Reformulates general relativity using the vielbein (frame field)
+    and spin connection, bridging the metric formulation with the
+    fibre-bundle perspective.
+
+  \item[\texttt{FrameBundle}]
+    Constructs the frame bundle of a pseudo-Riemannian manifold and
+    relates the Levi-Civita connection to a principal connection on
+    this bundle.
+
+  \item[\texttt{EinsteinHilbert}]
+    Bridges the geometric and variational formulations of general
+    relativity by defining the Einstein--Hilbert action and its
+    variation.
+\end{description}
+
+
+%% =====================================================================
+\section{The Algebraic Topology Branch}
+\label{sec:deps-algtop}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=0.7cm and 1.5cm,
+  every node/.style={draw, rounded corners, minimum width=2.8cm,
+    minimum height=0.7cm, font=\small\ttfamily, fill=purple!8},
+  arr/.style={-{Stealth[length=5pt]}, thick}
+]
+  \node (fg) {FundamentalGroup};
+  \node (hom) [right=of fg] {Homology};
+  \node (coh) [right=of hom] {Cohomology};
+  \node (dr) [below=of coh] {DeRhamTheorem};
+  \node (cw) [below=of dr] {ChernWeil};
+
+  \draw[arr] (fg) -- (hom);
+  \draw[arr] (hom) -- (coh);
+  \draw[arr] (coh) -- (dr);
+  \draw[arr] (dr) -- (cw);
+\end{tikzpicture}
+\end{center}
+
+\noindent
+This chain begins with the fundamental group, builds through
+singular homology and cohomology, establishes the de~Rham theorem
+connecting de~Rham cohomology with singular cohomology, and culminates
+in the Chern--Weil theory that computes characteristic classes from
+curvature.
+
+
+%% =====================================================================
+\section{Cross-Cutting Dependencies}
+\label{sec:deps-cross}
+
+Beyond the linear chains described above, several important
+cross-cutting dependencies tie the formalization together:
+
+\begin{itemize}
+  \item \texttt{Algebra/FinVec} and \texttt{Algebra/QuadraticForm} are
+    required by both the 4D and $n$D relativity chains for
+    constructing the Minkowski inner product.
+  \item \texttt{Algebra/Group} is needed by \texttt{Relativity/LorentzN}
+    (the Lorentz group) and \texttt{Relativity/Poincare} (the
+    Poincar\'e group).
+  \item \texttt{Algebra/LieAlgebra} feeds into both
+    \texttt{Relativity/PoincareAlgebra} and
+    \texttt{GaugeTheory/YangMills}.
+  \item \texttt{Algebra/Representation} supports
+    \texttt{Relativity/SpinorBundle} through the spin representation.
+  \item \texttt{Topology/Basic} underpins all smooth manifold
+    constructions, which in turn support the pseudo-Riemannian
+    geometry used in general relativity.
+\end{itemize}
+
+The full dependency graph, when drawn without simplification, has
+approximately 180 directed edges among 63 nodes. The acyclicity of
+this graph is guaranteed by Lean's module system, which forbids
+circular imports.

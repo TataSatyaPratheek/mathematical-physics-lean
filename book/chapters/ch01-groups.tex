@@ -1,0 +1,518 @@
+% ch01-groups.tex — Groups and Symmetry
+% Based on MathPhysics/Algebra/Group.lean
+
+\chapter{Groups and Symmetry}
+\label{ch:groups}
+
+\begin{quote}
+\itshape
+``Symmetry, as wide or narrow as you may define its meaning, is one idea
+by which man through the ages has tried to comprehend and create order,
+beauty, and perfection.'' --- Hermann Weyl, \emph{Symmetry} (1952)
+\end{quote}
+
+\noindent
+The group concept is the mathematical distillation of symmetry.
+A symmetry of an object is a transformation that preserves its structure;
+the collection of all such transformations, with composition as the
+operation, forms a group. This chapter develops the algebraic theory of
+groups from first principles in Lean~4, building a hierarchy of
+increasingly structured types: semigroups, monoids, groups, and abelian
+groups. Every definition and theorem presented here is formalized without
+recourse to Mathlib or \sorry{}, relying only on the foundational
+axioms of Lean's type theory.
+
+The physical relevance is immediate. The Lorentz group governs special
+relativity; the diffeomorphism group underlies general relativity; gauge
+groups determine the forces of the standard model. As Weyl demonstrated
+in \emph{Gruppentheorie und Quantenmechanik}~\cite{Wey29}, the symmetry
+group of a quantum system determines its observables through
+representation theory---a theme we take up in \cref{ch:clifford-rep}.
+
+
+%% =====================================================================
+\section{The Algebraic Hierarchy: Semigroup, Monoid, Group}
+\label{sec:groups-hierarchy}
+\index{semigroup}\index{monoid}\index{group}
+
+The formalization begins with the lightest algebraic structure and
+progressively adds axioms. This mirrors the Bourbaki programme: each
+layer inherits from the previous one via Lean's \ilean{extends}
+mechanism.
+
+\begin{definition}[Semigroup]
+\label{def:semigroup}
+A \emph{semigroup}\index{semigroup} is a type $\alpha$ equipped with a
+binary operation $\mathrm{mul} : \alpha \to \alpha \to \alpha$ that is
+associative:
+\[
+  \forall\, a, b, c : \alpha, \quad
+  \mathrm{mul}(\mathrm{mul}(a, b), c) = \mathrm{mul}(a, \mathrm{mul}(b, c)).
+\]
+\end{definition}
+
+\leanref{Group.lean}{55}
+\begin{leancode}
+class Semigroup (α : Type u) where
+  mul : α → α → α
+  mul_assoc : ∀ (a b c : α), mul (mul a b) c = mul a (mul b c)
+\end{leancode}
+
+\begin{definition}[Monoid]
+\label{def:monoid}
+A \emph{monoid}\index{monoid} is a semigroup with a two-sided identity
+element $e$:
+\[
+  \forall\, a : \alpha, \quad
+  e \cdot a = a \quad\text{and}\quad a \cdot e = a.
+\]
+\end{definition}
+
+\leanref{Group.lean}{59}
+\begin{leancode}
+class Monoid (α : Type u) extends Semigroup α where
+  one : α
+  one_mul : ∀ (a : α), mul one a = a
+  mul_one : ∀ (a : α), mul a one = a
+\end{leancode}
+
+\begin{definition}[Group]
+\label{def:group}
+A \emph{group}\index{group} is a monoid in which every element has a
+left inverse:
+\[
+  \forall\, a : G, \quad a^{-1} \cdot a = e.
+\]
+\end{definition}
+
+\leanref{Group.lean}{64}
+\begin{leancode}
+class Group (α : Type u) extends Monoid α where
+  inv : α → α
+  mul_left_inv : ∀ (a : α), mul (inv a) a = one
+\end{leancode}
+
+Note that only a \emph{left} inverse is axiomatized. The existence of a
+right inverse is a theorem, not an axiom---a textbook exercise in
+algebra that becomes a satisfying early verification in the formalization.
+
+\begin{definition}[Abelian Group]
+\label{def:abelian-group}
+An \emph{abelian group}\index{abelian group}\index{group!abelian} is a
+group with commutative multiplication:
+$\forall\, a, b, \; a \cdot b = b \cdot a$.
+\end{definition}
+
+\leanref{Group.lean}{68}
+\begin{leancode}
+class AbelianGroup (α : Type u) extends Group α where
+  mul_comm : ∀ (a b : α), mul a b = mul b a
+\end{leancode}
+
+The class hierarchy is depicted in \cref{fig:group-hierarchy}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzcd}
+  \texttt{Semigroup} \arrow[r, "\text{extends}"] &
+  \texttt{Monoid} \arrow[r, "\text{extends}"] &
+  \texttt{Group} \arrow[r, "\text{extends}"] &
+  \texttt{AbelianGroup}
+\end{tikzcd}
+\caption{The group-theoretic class hierarchy in the formalization.
+Each arrow adds axioms via Lean's \ilean{extends} mechanism.}
+\label{fig:group-hierarchy}
+\end{figure}
+
+
+%% =====================================================================
+\section{Fundamental Theorems of Group Theory}
+\label{sec:groups-theorems}
+\index{inverse!uniqueness}\index{cancellation law}
+
+The first theorems derived from the group axioms establish that the
+algebraic structure is more rigid than the axioms initially suggest.
+
+\subsection{The Right Inverse and Idempotent Lemma}
+
+The proof that a left inverse is also a right inverse proceeds via an
+elegant intermediate result: in a group, the only idempotent element is
+the identity.
+
+\begin{theorem}[Idempotent implies identity]
+\label{thm:idempotent}
+\index{idempotent}
+If $c \cdot c = c$ in a group $G$, then $c = e$.
+\end{theorem}
+
+\leanref{Group.lean}{76}
+\begin{leancode}
+theorem idempotent_eq_one (c : G) (hc : Semigroup.mul c c = c)
+    : c = Monoid.one := by
+  calc c
+      = Semigroup.mul Monoid.one c := by rw [Monoid.one_mul]
+    _ = Semigroup.mul (Semigroup.mul (Group.inv c) c) c := by
+        rw [mul_left_inv]
+    _ = Semigroup.mul (Group.inv c) (Semigroup.mul c c) := by
+        rw [← Semigroup.mul_assoc]
+    _ = Semigroup.mul (Group.inv c) c := by rw [hc]
+    _ = Monoid.one := by rw [mul_left_inv]
+\end{leancode}
+
+\begin{theorem}[Right inverse]
+\label{thm:right-inv}
+For every $a \in G$, we have $a \cdot a^{-1} = e$.
+\end{theorem}
+
+\begin{proofbox}
+Apply the idempotent lemma to the element $a \cdot a^{-1}$. Squaring it
+and simplifying using $a^{-1} \cdot a = e$ and associativity shows it
+equals itself, hence must be $e$.
+\end{proofbox}
+
+\leanref{Group.lean}{84}
+\begin{leancode}
+theorem mul_right_inv (a : G) :
+    Semigroup.mul a (Group.inv a) = Monoid.one := by
+  apply idempotent_eq_one
+  rw [Semigroup.mul_assoc,
+      ← Semigroup.mul_assoc (Group.inv a) a,
+      mul_left_inv, Monoid.one_mul]
+\end{leancode}
+
+\subsection{Cancellation Laws}
+
+\begin{theorem}[Left and right cancellation]
+\label{thm:cancellation}
+\index{cancellation law!group}
+In any group $G$:
+\begin{enumerate}[label=(\roman*)]
+  \item If $a \cdot b = a \cdot c$, then $b = c$. \quad (Left cancellation)
+  \item If $a \cdot c = b \cdot c$, then $a = b$. \quad (Right cancellation)
+\end{enumerate}
+\end{theorem}
+
+\leanref{Group.lean}{89}
+\begin{leancode}
+theorem left_cancel (a b c : G)
+    (h : Semigroup.mul a b = Semigroup.mul a c) : b = c := by
+  have h1 : Semigroup.mul (Group.inv a) (Semigroup.mul a b) =
+      Semigroup.mul (Group.inv a) (Semigroup.mul a c) := by rw [h]
+  rw [← Semigroup.mul_assoc, mul_left_inv, Monoid.one_mul] at h1
+  rw [← Semigroup.mul_assoc, mul_left_inv, Monoid.one_mul] at h1
+  exact h1
+\end{leancode}
+
+\subsection{Inverse of a Product}
+
+\begin{theorem}[Anti-homomorphism of inversion]
+\label{thm:inv-mul}
+\index{inverse!of product}
+For all $a, b \in G$, $(a \cdot b)^{-1} = b^{-1} \cdot a^{-1}$.
+\end{theorem}
+
+\leanref{Group.lean}{123}
+\begin{leancode}
+theorem inv_mul (a b : G) :
+    Group.inv (Semigroup.mul a b) =
+    Semigroup.mul (Group.inv b) (Group.inv a) := by
+  apply left_cancel (Semigroup.mul a b)
+  rw [mul_right_inv]
+  rw [Semigroup.mul_assoc a b,
+      ← Semigroup.mul_assoc b,
+      mul_right_inv, Monoid.one_mul, mul_right_inv]
+\end{leancode}
+
+This reversal of order---the ``shoe-sock'' property---recurs throughout
+algebra (transpose of a matrix product, adjoint of a composition of
+operators) and ultimately reflects the contravariance of the functor
+$G \mapsto G^{\mathrm{op}}$.
+
+
+%% =====================================================================
+\section{Homomorphisms and Isomorphisms}
+\label{sec:groups-hom}
+\index{group homomorphism}\index{group isomorphism}
+
+\begin{definition}[Group homomorphism]
+\label{def:group-hom}
+A \emph{group homomorphism}\index{homomorphism!group} $\varphi : G \to H$
+is a function preserving multiplication:
+$\varphi(a \cdot b) = \varphi(a) \cdot \varphi(b)$.
+\end{definition}
+
+\leanref{Group.lean}{153}
+\begin{leancode}
+structure GroupHom (G : Type u) (H : Type v)
+    [Group G] [Group H] where
+  toFun : G → H
+  map_mul : ∀ (a b : G), toFun (Semigroup.mul a b) =
+    Semigroup.mul (toFun a) (toFun b)
+\end{leancode}
+
+A key early result is that preservation of the identity and inverses are
+\emph{consequences} of preserving multiplication, not additional axioms.
+
+\begin{theorem}
+\label{thm:hom-one-inv}
+Let $\varphi : G \to H$ be a group homomorphism. Then:
+\begin{enumerate}[label=(\roman*)]
+  \item $\varphi(e_G) = e_H$.
+  \item $\varphi(a^{-1}) = \varphi(a)^{-1}$ for all $a \in G$.
+\end{enumerate}
+\end{theorem}
+
+\leanref{Group.lean}{163}
+\begin{leancode}
+theorem map_one (φ : GroupHom G H) :
+    φ.toFun Monoid.one = Monoid.one := by
+  apply Group.idempotent_eq_one
+  have h := φ.map_mul Monoid.one Monoid.one
+  rw [Monoid.one_mul] at h; exact h.symm
+\end{leancode}
+
+Homomorphisms compose associatively. The formalization provides the
+identity homomorphism \ilean{GroupHom.id}, composition
+\ilean{GroupHom.comp}, and proofs of the category-theoretic laws
+\ilean{comp_assoc}, \ilean{id_comp}, and \ilean{comp_id}.
+
+\begin{definition}[Group isomorphism]
+\label{def:group-iso}
+A \emph{group isomorphism}\index{isomorphism!group} is a homomorphism
+with a two-sided inverse:
+\end{definition}
+
+\leanref{Group.lean}{394}
+\begin{leancode}
+structure GroupIso (G : Type u) (H : Type v)
+    [Group G] [Group H] extends GroupHom G H where
+  invFun : H → G
+  left_inv : ∀ (g : G), invFun (toFun g) = g
+  right_inv : ∀ (h : H), toFun (invFun h) = h
+\end{leancode}
+
+The formalization includes \ilean{GroupIso.refl}, \ilean{GroupIso.symm},
+\ilean{GroupIso.trans}, and the involution property
+\ilean{symm_symm}: $(e^{-1})^{-1} = e$.
+
+The inverse of an isomorphism is proved to be a group homomorphism
+(\ilean{toGroupHom\_inv}), establishing that the collection of all groups
+and isomorphisms between them forms a groupoid.
+
+
+%% =====================================================================
+\section{Subgroups, Normality, and Quotients}
+\label{sec:groups-subgroups}
+\index{subgroup}\index{normal subgroup}\index{quotient group}
+
+\begin{definition}[Subgroup]
+\label{def:subgroup}
+A \emph{subgroup}\index{subgroup} of $G$ is a predicate
+$H : G \to \mathrm{Prop}$ closed under identity, multiplication, and
+inversion.
+\end{definition}
+
+\leanref{Group.lean}{201}
+\begin{leancode}
+structure Subgroup (G : Type u) [Group G] where
+  carrier : G → Prop
+  one_mem : carrier Monoid.one
+  mul_mem : ∀ {a b : G}, carrier a → carrier b →
+    carrier (Semigroup.mul a b)
+  inv_mem : ∀ {a : G}, carrier a → carrier (Group.inv a)
+\end{leancode}
+
+The library provides the trivial subgroup $\{e\}$ (\ilean{Subgroup.trivial}),
+the improper subgroup $G$ (\ilean{Subgroup.univ}), the intersection of
+two subgroups (\ilean{Subgroup.inter}), and the center $Z(G)$
+(\ilean{Subgroup.center}).
+
+\begin{definition}[Center]
+\label{def:center}
+\index{center!of a group}
+The \emph{center} of $G$ is $Z(G) = \{g \in G \mid \forall h,\; gh = hg\}$.
+\end{definition}
+
+\leanref{Group.lean}{233}
+\begin{leancode}
+def center (G : Type u) [Group G] : Subgroup G where
+  carrier := fun g =>
+    ∀ h : G, Semigroup.mul g h = Semigroup.mul h g
+  one_mem := fun h => by
+    rw [Monoid.one_mul, Monoid.mul_one]
+  mul_mem := fun {a b} ha hb h => by ...
+  inv_mem := fun {a} ha h => by ...
+\end{leancode}
+
+\begin{definition}[Normal subgroup]
+\label{def:normal-subgroup}
+\index{normal subgroup}\index{subgroup!normal}
+A subgroup $N \leq G$ is \emph{normal} if it is closed under
+conjugation: $g \in G,\; n \in N \implies g n g^{-1} \in N$.
+\end{definition}
+
+\leanref{Group.lean}{253}
+\begin{leancode}
+structure NormalSubgroup (G : Type u) [Group G]
+    extends Subgroup G where
+  conj_mem : ∀ (g : G) {n : G}, carrier n →
+    carrier (Semigroup.mul (Semigroup.mul g n) (Group.inv g))
+\end{leancode}
+
+\begin{theorem}
+\label{thm:center-normal}
+The center of any group is a normal subgroup.
+\end{theorem}
+
+\leanref{Group.lean}{273}
+The proof constructs \ilean{NormalSubgroup.centerNormal} by verifying the
+conjugation axiom: if $n$ commutes with everything, then so does $gng^{-1}$.
+The argument proceeds by a chain of associativity rewrites and applications
+of the hypothesis $n \in Z(G)$.
+
+\subsection{Kernel and Image}
+
+\begin{theorem}[Kernel is a normal subgroup]
+\label{thm:kernel-normal}
+\index{kernel!of homomorphism}
+The kernel of a group homomorphism $\varphi : G \to H$ is a normal subgroup
+of $G$.
+\end{theorem}
+
+\leanref{Group.lean}{321}
+\begin{leancode}
+def kerNormal (φ : GroupHom G H) : NormalSubgroup G where
+  carrier := fun g => φ.toFun g = Monoid.one
+  one_mem := φ.map_one
+  mul_mem := fun ha hb => by
+    show φ.toFun (Semigroup.mul _ _) = Monoid.one
+    rw [φ.map_mul, ha, hb, Monoid.one_mul]
+  inv_mem := fun ha => by ...
+  conj_mem := fun g {n} hn => by
+    show φ.toFun (Semigroup.mul (Semigroup.mul g n)
+      (Group.inv g)) = Monoid.one
+    rw [φ.map_mul, φ.map_mul, hn, Monoid.mul_one,
+        φ.map_inv, Group.mul_right_inv]
+\end{leancode}
+
+\begin{theorem}[Injectivity criterion]
+\label{thm:injective-trivial-ker}
+\index{injective!iff trivial kernel}
+A group homomorphism is injective if and only if its kernel is trivial.
+\end{theorem}
+
+\leanref{Group.lean}{342}
+\begin{leancode}
+theorem injective_iff_trivial_ker (φ : GroupHom G H) :
+    (∀ a b : G, φ.toFun a = φ.toFun b → a = b) ↔
+    (∀ g : G, φ.toFun g = Monoid.one → g = Monoid.one) := ...
+\end{leancode}
+
+The image (range) of $\varphi$ is a subgroup of $H$
+(\ilean{GroupHom.range}), and the coset equivalence relation
+$g \sim h \iff g^{-1}h \in N$ is shown to be reflexive and symmetric
+(\ilean{cosetRel\_refl}, \ilean{cosetRel\_symm}).
+
+The \emph{first isomorphism theorem} is formalized as
+\ilean{FirstIsoData}: a homomorphism $\varphi : G \to H$ identifies
+elements of $G$ that differ by elements of $\ker(\varphi)$.
+
+\leanref{Group.lean}{381}
+\begin{leancode}
+structure FirstIsoData {G : Type u} {H : Type v}
+    [Group G] [Group H] (φ : GroupHom G H) where
+  identifies : ∀ g₁ g₂, φ.toFun g₁ = φ.toFun g₂ →
+    cosetRel (φ.kerNormal) g₁ g₂
+\end{leancode}
+
+
+%% =====================================================================
+\section{Group Actions and the Commutator}
+\label{sec:groups-actions}
+\index{group action}\index{commutator}
+
+\begin{definition}[Group action]
+\label{def:group-action}
+\index{group action}
+A (left) group action of $G$ on a set $X$ is a map
+$\mathrm{act} : G \to X \to X$ satisfying
+$\mathrm{act}(e, x) = x$ and
+$\mathrm{act}(gh, x) = \mathrm{act}(g, \mathrm{act}(h, x))$.
+\end{definition}
+
+\leanref{Group.lean}{643}
+\begin{leancode}
+structure GroupAction (G : Type u) (X : Type u)
+    [Group G] where
+  act : G → X → X
+  act_one : ∀ x, act Monoid.one x = x
+  act_mul : ∀ g h x,
+    act (Semigroup.mul g h) x = act g (act h x)
+\end{leancode}
+
+The formalization develops orbits, stabilizers, and proves foundational
+results:
+\begin{itemize}
+  \item \textbf{Orbit equivalence} (\ilean{orbit\_equivalence}):
+    the orbit relation is an equivalence relation (reflexive, symmetric,
+    transitive).
+  \item \textbf{Stabilizer is a subgroup} (\ilean{stabilizerSubgroup}):
+    $\mathrm{Stab}(x) = \{g \in G \mid g \cdot x = x\}$ is a subgroup
+    of $G$.
+  \item \textbf{Injectivity of the action} (\ilean{act\_injective}):
+    for each $g$, the map $x \mapsto g \cdot x$ is injective.
+\end{itemize}
+
+\begin{definition}[Commutator]
+\label{def:commutator}
+\index{commutator}
+The \emph{commutator} of $a, b \in G$ is
+$[a, b] = aba^{-1}b^{-1}$.
+\end{definition}
+
+\leanref{Group.lean}{624}
+\begin{leancode}
+def commutator {G : Type u} [Group G] (a b : G) : G :=
+  Semigroup.mul (Semigroup.mul (Semigroup.mul a b)
+    (Group.inv a)) (Group.inv b)
+\end{leancode}
+
+\begin{theorem}
+\label{thm:commutator-abelian}
+In an abelian group, all commutators are trivial:
+$[a, b] = e$ for all $a, b$.
+\end{theorem}
+
+\leanref{Group.lean}{635}
+
+The additive counterpart \ilean{AddCommGroup} provides an abelian group
+with additive notation (\ilean{add}, \ilean{zero}, \ilean{neg}),
+separating additive and multiplicative structures to prevent notational
+confusion. This class factors out the additive structure shared by
+modules, chain complexes, and differential forms.
+
+
+%% =====================================================================
+\section*{Notes}
+\addcontentsline{toc}{section}{Notes}
+
+The group axioms chosen here follow Bourbaki's
+\emph{Alg\`ebre}~I~\cite{Bou39}: only a left inverse is postulated,
+and the existence of a right inverse is derived. This is a deliberate
+exercise in economy. Many textbooks (e.g., Lang~\cite{Lang02}) postulate
+both left and right inverses, which is logically redundant but
+pedagogically convenient.
+
+Emmy Noether's influence pervades this chapter, though her name appears
+explicitly only in the epigraph. Her 1929 paper~\cite{Noe29} on
+hypercomplex systems laid the groundwork for the modern treatment of
+group algebras and representations. The group algebra $k[G]$, viewed
+through Gelfand's lens~\cite{Gel41} as a normed ring, carries the
+harmonic analysis of $G$: its maximal ideal space (for abelian $G$) is
+the Pontryagin dual, and the Gelfand transform is the generalized
+Fourier transform.
+
+The \ilean{GradedAddCommGroup} class, which axiomatizes a family
+$C(n)$ of abelian groups indexed by $\mathbb{N}$, provides the
+common additive infrastructure for chain complexes and differential
+forms developed in later chapters.

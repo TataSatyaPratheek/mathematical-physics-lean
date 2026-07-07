@@ -1,0 +1,440 @@
+% ch04-lie.tex — Lie Algebras and Lie Groups
+% Based on MathPhysics/Algebra/LieAlgebra.lean and LieGroup.lean
+
+\chapter{Lie Algebras and Lie Groups}
+\label{ch:lie}
+
+\begin{quote}
+\itshape
+``The theory of groups of transformations, which I developed in the years
+1873--1893, was originally designed as a theory of differential equations.''
+--- Sophus Lie
+\end{quote}
+
+\noindent
+Lie theory is the bridge between algebra and geometry: the infinitesimal
+structure of a continuous symmetry group is captured by a Lie algebra,
+and the exponential map converts infinitesimal symmetries back into
+finite transformations. This chapter formalizes Lie algebras with their
+bracket operation and Jacobi identity, the adjoint representation, Lie
+ideals and structural invariants (solvability, nilpotency, simplicity),
+and Lie group data with the exponential map and the
+Baker--Campbell--Hausdorff formula.
+
+
+%% =====================================================================
+\section{Lie Algebras}
+\label{sec:lie-algebra}
+\index{Lie algebra}
+
+\begin{definition}[Lie algebra]
+\label{def:lie-algebra}
+A \emph{Lie algebra}\index{Lie algebra} over a commutative ring $R$ is
+an $R$-module $\mathfrak{g}$ equipped with a bilinear bracket
+$[\cdot, \cdot] : \mathfrak{g} \times \mathfrak{g} \to \mathfrak{g}$
+satisfying:
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Anticommutativity:} $[x, y] = -[y, x]$.
+  \item \textbf{Self-annihilation:} $[x, x] = 0$.
+  \item \textbf{Jacobi identity:}
+    $[x, [y, z]] + [y, [z, x]] + [z, [x, y]] = 0$.
+\end{enumerate}
+\end{definition}
+
+\leanref{LieAlgebra.lean}{52}
+\begin{leancode}
+class LieAlgebra (R : Type u) ((*\ensuremath{\mathfrak{g}}*) : Type v)
+    [CommutativeRing R] extends Module R (*\ensuremath{\mathfrak{g}}*) where
+  bracket : (*\ensuremath{\mathfrak{g}}*) (*\ensuremath{\rightarrow}*) (*\ensuremath{\mathfrak{g}}*) (*\ensuremath{\rightarrow}*) (*\ensuremath{\mathfrak{g}}*)
+  bracket_anticomm : (*\ensuremath{\forall}*) (x y : (*\ensuremath{\mathfrak{g}}*)),
+    bracket x y = neg (bracket y x)
+  bracket_self : (*\ensuremath{\forall}*) (x : (*\ensuremath{\mathfrak{g}}*)), bracket x x = zero
+  jacobi : (*\ensuremath{\forall}*) (x y z : (*\ensuremath{\mathfrak{g}}*)),
+    add (add (bracket x (bracket y z))
+             (bracket y (bracket z x)))
+        (bracket z (bracket x y)) = zero
+  bracket_smul_left : (*\ensuremath{\forall}*) (r : R) (x y : (*\ensuremath{\mathfrak{g}}*)),
+    bracket (smul r x) y = smul r (bracket x y)
+  bracket_add_left : (*\ensuremath{\forall}*) (x y z : (*\ensuremath{\mathfrak{g}}*)),
+    bracket (add x y) z = add (bracket x z) (bracket y z)
+  bracket_smul_right : (*\ensuremath{\forall}*) (r : R) (x y : (*\ensuremath{\mathfrak{g}}*)),
+    bracket x (smul r y) = smul r (bracket x y)
+  bracket_add_right : (*\ensuremath{\forall}*) (x y z : (*\ensuremath{\mathfrak{g}}*)),
+    bracket x (add y z) = add (bracket x y) (bracket x z)
+\end{leancode}
+
+Note that full bilinearity of the bracket is made explicit in the axioms
+(\ilean{bracket\_smul\_left/right}, \ilean{bracket\_add\_left/right})
+rather than derived from a separate bilinear map structure. This
+decision keeps the class self-contained.
+
+\begin{theorem}[Bracket with zero]
+\label{thm:bracket-zero}
+$[0, y] = 0$ and $[x, 0] = 0$ for all $x, y \in \mathfrak{g}$.
+\end{theorem}
+
+\leanref{LieAlgebra.lean}{73}
+\begin{leancode}
+theorem bracket_zero_left (y : (*\ensuremath{\mathfrak{g}}*)) :
+    bracket (R := R) (Module.zero (R := R) (M := (*\ensuremath{\mathfrak{g}}*))) y =
+    Module.zero (R := R) (M := (*\ensuremath{\mathfrak{g}}*)) := by
+  apply Module.add_right_cancel (R := R)
+    (bracket (R := R) (Module.zero (R := R) (M := (*\ensuremath{\mathfrak{g}}*))) y)
+  rw [(*\ensuremath{\leftarrow}*) bracket_add_left (R := R),
+      Module.zero_add (R := R), Module.zero_add (R := R)]
+\end{leancode}
+
+The proof is an idempotent argument: $[0, y] + [0, y] = [0+0, y] = [0, y]$,
+so $[0, y] = 0$ by cancellation.
+
+
+%% =====================================================================
+\section{The Adjoint Representation}
+\label{sec:lie-adjoint}
+\index{adjoint representation!small ad}
+
+\begin{definition}[The adjoint map]
+\label{def:adjoint-map}
+For each $x \in \mathfrak{g}$, the \emph{adjoint}
+$\ad(x) : \mathfrak{g} \to \mathfrak{g}$ is defined by
+$\ad(x)(y) = [x, y]$.
+\end{definition}
+
+\leanref{LieAlgebra.lean}{116}
+\begin{leancode}
+def ad (x : (*\ensuremath{\mathfrak{g}}*)) : LinearMap R (*\ensuremath{\mathfrak{g}}*) (*\ensuremath{\mathfrak{g}}*) where
+  toFun := fun y => bracket (R := R) x y
+  map_add := fun y z =>
+    bracket_add_right (R := R) x y z
+  map_smul := fun r y =>
+    bracket_smul_right (R := R) r x y
+\end{leancode}
+
+\begin{theorem}[Jacobi as a derivation property]
+\label{thm:ad-bracket}
+\index{Jacobi identity}
+The Jacobi identity is equivalent to saying that $\ad$ is a Lie algebra
+homomorphism, i.e., $\ad([x,y]) = [\ad(x), \ad(y)]$. Concretely:
+\[
+  [[x,y], z] = [x, [y, z]] - [y, [x, z]].
+\]
+\end{theorem}
+
+\leanref{LieAlgebra.lean}{131}
+\begin{leancode}
+theorem ad_bracket (x y z : (*\ensuremath{\mathfrak{g}}*)) :
+    bracket (R := R) (bracket (R := R) x y) z =
+    Module.add (R := R)
+      (bracket (R := R) x (bracket (R := R) y z))
+      (Module.neg (R := R)
+        (bracket (R := R) y (bracket (R := R) x z)))
+    := by
+  ...
+  rw [bracket_anticomm (R := R) z (bracket (R := R) x y),
+      step2, Module.neg_neg (R := R)]
+  congr 1
+  rw [bracket_anticomm (R := R) z x,
+      bracket_neg_right (R := R)]
+\end{leancode}
+
+\begin{definition}[Lie algebra homomorphism]
+\label{def:lie-hom}
+\index{Lie algebra!homomorphism}
+A \emph{Lie algebra homomorphism} is a linear map preserving the bracket.
+\end{definition}
+
+\leanref{LieAlgebra.lean}{154}
+\begin{leancode}
+structure LieAlgHom (R : Type u) ((*\ensuremath{\mathfrak{g}}*) (*\ensuremath{\mathfrak{h}}*) : Type v)
+    [CommutativeRing R] [LieAlgebra R (*\ensuremath{\mathfrak{g}}*)]
+    [LieAlgebra R (*\ensuremath{\mathfrak{h}}*)] where
+  toFun : (*\ensuremath{\mathfrak{g}}*) (*\ensuremath{\rightarrow}*) (*\ensuremath{\mathfrak{h}}*)
+  map_add : (*\ensuremath{\forall}*) (x y : (*\ensuremath{\mathfrak{g}}*)), ...
+  map_smul : (*\ensuremath{\forall}*) (r : R) (x : (*\ensuremath{\mathfrak{g}}*)), ...
+  map_bracket : (*\ensuremath{\forall}*) (x y : (*\ensuremath{\mathfrak{g}}*)),
+    toFun (LieAlgebra.bracket (R := R) x y) =
+    LieAlgebra.bracket (R := R) (toFun x) (toFun y)
+\end{leancode}
+
+\begin{definition}[Derivation]
+\label{def:lie-derivation}
+\index{derivation!of Lie algebra}
+A \emph{derivation} $D : \mathfrak{g} \to \mathfrak{g}$ is a linear map
+satisfying the Leibniz rule:
+$D([x, y]) = [D(x), y] + [x, D(y)]$.
+\end{definition}
+
+\leanref{LieAlgebra.lean}{254}
+\begin{leancode}
+structure LieDerivation (R : Type u) ((*\ensuremath{\mathfrak{g}}*) : Type v)
+    [CommutativeRing R] [LieAlgebra R (*\ensuremath{\mathfrak{g}}*)] where
+  toFun : (*\ensuremath{\mathfrak{g}}*) (*\ensuremath{\rightarrow}*) (*\ensuremath{\mathfrak{g}}*)
+  map_add : (*\ensuremath{\forall}*) (x y : (*\ensuremath{\mathfrak{g}}*)), ...
+  map_smul : (*\ensuremath{\forall}*) (r : R) (x : (*\ensuremath{\mathfrak{g}}*)), ...
+  leibniz : (*\ensuremath{\forall}*) (x y : (*\ensuremath{\mathfrak{g}}*)),
+    toFun (LieAlgebra.bracket (R := R) x y) =
+    Module.add (R := R)
+      (LieAlgebra.bracket (R := R) (toFun x) y)
+      (LieAlgebra.bracket (R := R) x (toFun y))
+\end{leancode}
+
+\begin{theorem}
+The adjoint map $\ad(x)$ is a derivation for every
+$x \in \mathfrak{g}$.
+\end{theorem}
+
+\leanref{LieAlgebra.lean}{270}
+\begin{leancode}
+def ad (x : (*\ensuremath{\mathfrak{g}}*)) : LieDerivation R (*\ensuremath{\mathfrak{g}}*) where
+  toFun := fun y => LieAlgebra.bracket (R := R) x y
+  map_add := ...
+  map_smul := ...
+  leibniz := fun y z => by
+    have h := LieAlgebra.ad_bracket (R := R) x y z
+    ...
+\end{leancode}
+
+
+%% =====================================================================
+\section{Lie Ideals, Solvability, and Simplicity}
+\label{sec:lie-structure}
+\index{Lie ideal}\index{solvable Lie algebra}\index{simple Lie algebra}
+
+\begin{definition}[Lie ideal]
+\label{def:lie-ideal}
+\index{Lie ideal}
+A \emph{Lie ideal} of $\mathfrak{g}$ is a submodule
+$\mathfrak{h} \subseteq \mathfrak{g}$ such that
+$[x, y] \in \mathfrak{h}$ for all $x \in \mathfrak{g}$,
+$y \in \mathfrak{h}$.
+\end{definition}
+
+\leanref{LieAlgebra.lean}{300}
+\begin{leancode}
+structure LieIdeal (R : Type u) ((*\ensuremath{\mathfrak{g}}*) : Type v)
+    [CommutativeRing R] [LieAlgebra R (*\ensuremath{\mathfrak{g}}*)] where
+  carrier : (*\ensuremath{\mathfrak{g}}*) (*\ensuremath{\rightarrow}*) Prop
+  zero_mem : carrier (Module.zero (R := R))
+  add_mem : (*\ensuremath{\forall}*) {x y : (*\ensuremath{\mathfrak{g}}*)}, carrier x (*\ensuremath{\rightarrow}*) carrier y (*\ensuremath{\rightarrow}*)
+    carrier (Module.add (R := R) x y)
+  smul_mem : (*\ensuremath{\forall}*) (r : R) {x : (*\ensuremath{\mathfrak{g}}*)}, carrier x (*\ensuremath{\rightarrow}*)
+    carrier (Module.smul r x)
+  bracket_mem : (*\ensuremath{\forall}*) (x : (*\ensuremath{\mathfrak{g}}*)) {y : (*\ensuremath{\mathfrak{g}}*)}, carrier y (*\ensuremath{\rightarrow}*)
+    carrier (LieAlgebra.bracket (R := R) x y)
+\end{leancode}
+
+The center $Z(\mathfrak{g}) = \{x \mid [x, y] = 0 \text{ for all } y\}$
+is a Lie ideal (\ilean{LieIdeal.center}). The proof that the center is
+closed under the bracket uses the Jacobi identity:
+$[[x, y], z] = [x, [y, z]] + (-[y, [x, z]])$; if $y$ is in the center,
+both terms vanish.
+
+\begin{definition}[Simple Lie algebra]
+\label{def:simple-lie}
+\index{simple Lie algebra}
+A Lie algebra is \emph{simple} if it has no proper ideals and is
+non-abelian.
+\end{definition}
+
+\leanref{LieAlgebra.lean}{363}
+\begin{leancode}
+class IsSimple (R : Type u) ((*\ensuremath{\mathfrak{g}}*) : Type v) [CommutativeRing R]
+    [LieAlgebra R (*\ensuremath{\mathfrak{g}}*)] : Prop where
+  no_proper_ideal : (*\ensuremath{\forall}*) (I : LieIdeal R (*\ensuremath{\mathfrak{g}}*)),
+    ((*\ensuremath{\forall}*) x, I.carrier x (*\ensuremath{\rightarrow}*) x = Module.zero (R := R))
+    (*\ensuremath{\lor}*) ((*\ensuremath{\forall}*) x, I.carrier x)
+  nonabelian : (*\ensuremath{\exists}*) (x y : (*\ensuremath{\mathfrak{g}}*)),
+    LieAlgebra.bracket (R := R) x y (*\ensuremath{\neq}*)
+      Module.zero (R := R)
+\end{leancode}
+
+\begin{theorem}
+\label{thm:center-simple-zero}
+The center of a simple Lie algebra is zero.
+\end{theorem}
+
+\leanref{LieAlgebra.lean}{371}
+The proof applies the simplicity hypothesis to the center ideal:
+either the center is $\{0\}$ (the desired conclusion) or the center
+is all of $\mathfrak{g}$ (contradicting non-abelianness).
+
+The \emph{derived series} $\mathfrak{g}^{(0)} = \mathfrak{g}$,
+$\mathfrak{g}^{(n+1)} = [\mathfrak{g}^{(n)}, \mathfrak{g}^{(n)}]$
+and the \emph{lower central series}
+$\mathfrak{g}_0 = \mathfrak{g}$,
+$\mathfrak{g}_{n+1} = [\mathfrak{g}, \mathfrak{g}_n]$
+are axiomatized via membership predicates
+(\ilean{derivedSeriesMem}, \ilean{lowerCentralMem}).
+
+\begin{definition}[Solvable and nilpotent]
+\label{def:solvable-nilpotent}
+\index{solvable Lie algebra}\index{nilpotent Lie algebra}
+A Lie algebra is \emph{solvable} if $\mathfrak{g}^{(n)} = 0$ for some
+$n$, and \emph{nilpotent} if $\mathfrak{g}_n = 0$ for some $n$.
+\end{definition}
+
+\leanref{LieAlgebra.lean}{487}
+\begin{leancode}
+def IsSolvable (R : Type u) ((*\ensuremath{\mathfrak{g}}*) : Type v)
+    [CommutativeRing R] [LieAlgebra R (*\ensuremath{\mathfrak{g}}*)] : Prop :=
+  (*\ensuremath{\exists}*) (n : Nat), (*\ensuremath{\forall}*) (x : (*\ensuremath{\mathfrak{g}}*)),
+    derivedSeriesMem (R := R) n x (*\ensuremath{\rightarrow}*)
+    x = Module.zero (R := R)
+\end{leancode}
+
+The key structural results:
+\begin{itemize}
+  \item Every abelian Lie algebra is nilpotent (\ilean{abelian\_is\_nilpotent}).
+  \item Every nilpotent Lie algebra is solvable (\ilean{nilpotent\_is\_solvable}).
+  \item A simple Lie algebra is not solvable (\ilean{simple\_not\_solvable}).
+\end{itemize}
+
+
+%% =====================================================================
+\section{Lie Group Data and the Exponential Map}
+\label{sec:lie-group}
+\index{Lie group}\index{exponential map}
+
+\begin{definition}[Lie group data]
+\label{def:lie-group-data}
+\index{Lie group data}
+A \emph{Lie group data} structure packages a group $G$, a Lie algebra
+$\mathfrak{g}$ over a commutative ring $R$, and an exponential map
+$\exp : \mathfrak{g} \to G$ satisfying:
+\begin{enumerate}[label=(\roman*)]
+  \item $\exp(0) = e$.
+  \item $\exp(X + Y) = \exp(X) \cdot \exp(Y)$ when $[X, Y] = 0$.
+  \item $\exp(-X) = \exp(X)^{-1}$.
+\end{enumerate}
+\end{definition}
+
+\leanref{LieGroup.lean}{53}
+\begin{leancode}
+structure LieGroupData (R : Type u) (G : Type u)
+    ((*\ensuremath{\mathfrak{g}}*) : Type u)
+    [CommutativeRing R] [Group G] [LieAlgebra R (*\ensuremath{\mathfrak{g}}*)] where
+  exp : (*\ensuremath{\mathfrak{g}}*) (*\ensuremath{\rightarrow}*) G
+  exp_zero : exp (Module.zero (R := R) (M := (*\ensuremath{\mathfrak{g}}*))) =
+    Monoid.one
+  exp_add_commuting : (*\ensuremath{\forall}*) (X Y : (*\ensuremath{\mathfrak{g}}*)),
+    LieAlgebra.bracket (R := R) X Y =
+      Module.zero (R := R) (M := (*\ensuremath{\mathfrak{g}}*)) (*\ensuremath{\rightarrow}*)
+    exp (Module.add (R := R) X Y) =
+      Semigroup.mul (exp X) (exp Y)
+  exp_neg : (*\ensuremath{\forall}*) (X : (*\ensuremath{\mathfrak{g}}*)),
+    exp (Module.neg (R := R) X) = Group.inv (exp X)
+\end{leancode}
+
+\begin{theorem}
+\label{thm:exp-cancel}
+$\exp(X) \cdot \exp(-X) = e$ and
+$\exp(X + (-X)) = e$.
+\end{theorem}
+
+\leanref{LieGroup.lean}{74}
+\begin{leancode}
+theorem exp_mul_exp_neg (lgd : LieGroupData R G (*\ensuremath{\mathfrak{g}}*)) (X : (*\ensuremath{\mathfrak{g}}*)) :
+    Semigroup.mul (lgd.exp X)
+      (lgd.exp (Module.neg (R := R) X)) = Monoid.one := by
+  rw [lgd.exp_neg]; exact Group.mul_right_inv _
+\end{leancode}
+
+\subsection{The Adjoint Representations}
+
+The \emph{big adjoint} $\Ad : G \to \Aut(\mathfrak{g})$ sends each
+group element to an automorphism of the Lie algebra.
+
+\leanref{LieGroup.lean}{101}
+\begin{leancode}
+structure AdjointRepresentation (R : Type u) (G : Type u)
+    ((*\ensuremath{\mathfrak{g}}*) : Type u)
+    [CommutativeRing R] [Group G] [LieAlgebra R (*\ensuremath{\mathfrak{g}}*)] where
+  Ad : G (*\ensuremath{\rightarrow}*) (*\ensuremath{\mathfrak{g}}*) (*\ensuremath{\rightarrow}*) (*\ensuremath{\mathfrak{g}}*)
+  Ad_one : (*\ensuremath{\forall}*) (X : (*\ensuremath{\mathfrak{g}}*)), Ad Monoid.one X = X
+  Ad_mul : (*\ensuremath{\forall}*) (g h : G) (X : (*\ensuremath{\mathfrak{g}}*)),
+    Ad (Semigroup.mul g h) X = Ad g (Ad h X)
+  Ad_bracket : (*\ensuremath{\forall}*) (g : G) (X Y : (*\ensuremath{\mathfrak{g}}*)),
+    Ad g (LieAlgebra.bracket (R := R) X Y) =
+    LieAlgebra.bracket (R := R) (Ad g X) (Ad g Y)
+\end{leancode}
+
+The \emph{small adjoint} $\ad : \mathfrak{g} \to \End(\mathfrak{g})$
+defined by $\ad(X)(Y) = [X, Y]$ is a Lie algebra homomorphism---this
+is precisely the content of \cref{thm:ad-bracket}, proved (not
+axiomatized) from the Jacobi identity.
+
+\leanref{LieGroup.lean}{125}
+\begin{leancode}
+theorem ad_is_lie_hom {R : Type u} {(*\ensuremath{\mathfrak{g}}*) : Type u}
+    [CommutativeRing R] [LieAlgebra R (*\ensuremath{\mathfrak{g}}*)]
+    (X Y Z : (*\ensuremath{\mathfrak{g}}*)) :
+    smallAd (R := R) (LieAlgebra.bracket (R := R) X Y) Z =
+    Module.add (R := R)
+      (smallAd (R := R) X (smallAd (R := R) Y Z))
+      (Module.neg (R := R)
+        (smallAd (R := R) Y (smallAd (R := R) X Z)))
+    := by
+  exact LieAlgebra.ad_bracket (R := R) X Y Z
+\end{leancode}
+
+\subsection{Baker--Campbell--Hausdorff}
+\index{Baker--Campbell--Hausdorff formula}
+
+The BCH formula asserts that the product of exponentials remains an
+exponential:
+
+\leanref{LieGroup.lean}{173}
+\begin{leancode}
+axiom bch_existence {R : Type u} {G : Type u} {(*\ensuremath{\mathfrak{g}}*) : Type u}
+    [Field R] [Group G] [LieAlgebra R (*\ensuremath{\mathfrak{g}}*)]
+    (lgd : LieGroupData R G (*\ensuremath{\mathfrak{g}}*)) (X Y : (*\ensuremath{\mathfrak{g}}*)) :
+    (*\ensuremath{\exists}*) (Z : (*\ensuremath{\mathfrak{g}}*)),
+      Semigroup.mul (lgd.exp X) (lgd.exp Y) = lgd.exp Z
+\end{leancode}
+
+When $[X, Y] = 0$, the BCH series collapses to $Z = X + Y$
+(\ilean{bch\_commuting}), recovering the homomorphism property
+of \ilean{exp\_add\_commuting}.
+
+\subsection{Lie's Fundamental Theorems}
+
+\begin{itemize}
+  \item \textbf{Lie's First Theorem} (\ilean{lie\_first\_theorem\_center}):
+    the exponential map is injective on the center.
+  \item \textbf{Lie's Third Theorem} (\ilean{lie\_third\_theorem}):
+    every Lie algebra over a field is the Lie algebra of some group.
+\end{itemize}
+
+\leanref{LieGroup.lean}{215}
+\begin{leancode}
+axiom lie_third_theorem {R : Type u} {(*\ensuremath{\mathfrak{g}}*) : Type u}
+    [Field R] [LieAlgebra R (*\ensuremath{\mathfrak{g}}*)] :
+    (*\ensuremath{\exists}*) (G : Type u) (_ : Group G),
+      Nonempty (LieGroupData R G (*\ensuremath{\mathfrak{g}}*))
+\end{leancode}
+
+
+%% =====================================================================
+\section*{Notes}
+\addcontentsline{toc}{section}{Notes}
+
+Sophus Lie's three-volume \emph{Theorie der Transformationsgruppen}
+(1888--1893) established the foundations of what is now called Lie
+theory. His fundamental insight---that the local structure of a
+continuous transformation group is determined by its infinitesimal
+generators---remains the organizing principle.
+
+The classification of simple Lie algebras over $\mathbb{C}$ into four
+infinite families ($A_n$, $B_n$, $C_n$, $D_n$) and five exceptional
+types ($G_2$, $F_4$, $E_6$, $E_7$, $E_8$) was initiated by Killing
+and completed rigorously by Cartan~\cite{Car13}. This classification
+is not formalized here but motivates the structural theory of ideals,
+solvability, and simplicity.
+
+The Lie algebra representation structure (\ilean{Representation})
+in \ilean{LieAlgebra.lean} formalizes the action of a Lie algebra on
+a module with bracket compatibility:
+$\rho([X, Y]) = \rho(X)\rho(Y) - \rho(Y)\rho(X)$. The adjoint
+representation (\ilean{adjointRepresentation}) is the canonical
+instance, with bracket compatibility following directly from the
+Jacobi identity.

@@ -1,0 +1,355 @@
+\chapter{de Rham Cohomology}
+\label{ch:derham}
+
+\begin{quote}
+\itshape
+``The aim of theory really is, to a great extent, that of systematically
+organizing past experience.'' --- M.F.~Atiyah (1988)
+\end{quote}
+
+\noindent
+De Rham cohomology bridges differential geometry and algebraic topology:
+the cohomology groups $H^k_{\mathrm{dR}}(M)$ are computed from differential
+forms (a geometric object) but depend only on the topology of $M$ (an
+algebraic invariant).  This chapter formalizes cochain complexes, cohomology
+classes, the cup product, the de Rham theorem, the Poincar\'{e} lemma, and
+the Mayer--Vietoris sequence, following \leanfile{AlgebraicTopology/Cohomology}
+and \leanfile{AlgebraicTopology/DeRhamTheorem}.
+
+%% ====================================================================
+\section{Cochain Complexes and Cohomology}
+\label{sec:cochain-complexes}
+\index{cochain complex}\index{cohomology}
+
+The algebraic dual of a chain complex is a cochain complex: the arrows are
+reversed, and the boundary operator $\partial$ becomes the coboundary $\delta$.
+
+\begin{definition}[Cochain Complex]
+\label{def:cochain-complex}
+\index{cochain complex!definition}
+A \emph{cochain complex} $(C^*, \delta)$ is a sequence of abelian groups
+$C^n$ with coboundary maps $\delta^n : C^n \to C^{n+1}$ satisfying
+$\delta^2 = 0$.
+\end{definition}
+
+\leanref{AlgebraicTopology/Cohomology}{73}
+
+\begin{leancode}
+class CochainComplex (R : Type u) (C : Nat (*\ensuremath{\rightarrow}*) Type u)
+    [Ring R] where
+  add : (*\ensuremath{\forall}*) (n : Nat), C n (*\ensuremath{\rightarrow}*) C n (*\ensuremath{\rightarrow}*) C n
+  zero : (*\ensuremath{\forall}*) (n : Nat), C n
+  neg : (*\ensuremath{\forall}*) (n : Nat), C n (*\ensuremath{\rightarrow}*) C n
+  coboundary : (*\ensuremath{\forall}*) (n : Nat), C n (*\ensuremath{\rightarrow}*) C (n + 1)
+  coboundary_add : (*\ensuremath{\forall}*) (n : Nat) (a b : C n),
+    coboundary n (add n a b) =
+      add (n+1) (coboundary n a) (coboundary n b)
+  coboundary_squared : (*\ensuremath{\forall}*) (n : Nat) (c : C n),
+    coboundary (n + 1) (coboundary n c) = zero (n + 2)
+  ...
+\end{leancode}
+
+\begin{definition}[Cocycles and Coboundaries]
+\label{def:cocycles}
+\index{cocycle}\index{coboundary}
+A \emph{cocycle} is $c \in C^n$ with $\delta c = 0$.
+A \emph{coboundary} is $c = \delta d$ for some $d$.
+\end{definition}
+
+\begin{leancode}
+def IsCocycle (n : Nat) (c : C n) : Prop :=
+  coboundary n c = zero (n + 1)
+
+def IsCoboundary (n : Nat) (c : C (n + 1)) : Prop :=
+  (*\ensuremath{\exists}*) (d : C n), coboundary n d = c
+\end{leancode}
+
+\begin{theorem}[Every Coboundary is a Cocycle]
+\label{thm:coboundary-is-cocycle}
+$\mathrm{im}(\delta^{n-1}) \subseteq \ker(\delta^n)$ follows directly
+from $\delta^2 = 0$.
+\end{theorem}
+
+\begin{definition}[Cohomology Class]
+\label{def:cohomology-class}
+\index{cohomology!class}
+A \emph{cohomology class} in degree $n$ is a cocycle modulo coboundaries:
+$H^n(C) = \ker(\delta^n) / \mathrm{im}(\delta^{n-1})$.
+\end{definition}
+
+\begin{leancode}
+structure CohomologyClass (R : Type u) (C : Nat (*\ensuremath{\rightarrow}*) Type u)
+    [Ring R] [CochainComplex R C] (n : Nat) where
+  representative : C n
+  is_cocycle : IsCocycle n representative
+\end{leancode}
+
+%% ====================================================================
+\section{The Cup Product}
+\label{sec:cup-product}
+\index{cup product}
+
+The cup product $\cup : H^p \times H^q \to H^{p+q}$ gives cohomology a
+graded ring structure that has no analogue in homology.
+
+\begin{definition}[Cup Product Structure]
+\label{def:cup-product}
+A cochain complex with a \emph{cup product} is equipped with a bilinear
+pairing $\cup : C^p \times C^q \to C^{p+q}$ satisfying a Leibniz rule
+and graded commutativity.
+\end{definition}
+
+\begin{leancode}
+class CupProductStructure (R : Type u) (C : Nat (*\ensuremath{\rightarrow}*) Type u)
+    [Ring R] [CochainComplex R C] where
+  cup : (*\ensuremath{\forall}*) (p q : Nat), C p (*\ensuremath{\rightarrow}*) C q (*\ensuremath{\rightarrow}*) C (p + q)
+  cup_add_left : (*\ensuremath{\forall}*) (p q : Nat) (a b : C p) (c : C q), ...
+  coboundary_cup_cocycles : (*\ensuremath{\forall}*) (p q : Nat) (a : C p) (b : C q),
+    IsCocycle p a (*\ensuremath{\rightarrow}*) IsCocycle q b (*\ensuremath{\rightarrow}*)
+    coboundary (p + q) (cup p q a b) = zero (p + q + 1)
+  cup_assoc : (*\ensuremath{\forall}*) (p q r : Nat) (a : C p) (b : C q) (c : C r),
+    HEq (cup (p+q) r (cup p q a b) c)
+         (cup p (q+r) a (cup q r b c))
+\end{leancode}
+
+The cup product of two cocycles is a cocycle:
+
+\begin{leancode}
+theorem cup_cocycle (p q : Nat) (a : C p) (b : C q)
+    (ha : IsCocycle p a) (hb : IsCocycle q b) :
+    IsCocycle (p + q) (cup p q a b) :=
+  coboundary_cup_cocycles p q a b ha hb
+\end{leancode}
+
+Graded commutativity states that $a \cup b = (-1)^{pq} (b \cup a)$:
+
+\begin{leancode}
+axiom cup_graded_comm_even (p q : Nat) (a : C p) (b : C q)
+    (ha : IsCocycle p a) (hb : IsCocycle q b)
+    (h_even : (p * q) % 2 = 0) :
+    HEq (cup p q a b) (cup q p b a)
+
+axiom cup_graded_comm_odd (p q : Nat) (a : C p) (b : C q)
+    (ha : IsCocycle p a) (hb : IsCocycle q b)
+    (h_odd : (p * q) % 2 = 1) :
+    HEq (cup p q a b) (neg (q + p) (cup q p b a))
+\end{leancode}
+
+%% ====================================================================
+\section{The de Rham Complex}
+\label{sec:derham-complex}
+\index{de Rham complex}\index{de Rham cohomology}
+
+The central observation connecting Chapters~\ref{ch:forms} and~\ref{ch:algtop}
+is that differential forms $(\Omega^k, d)$ naturally form a cochain complex:
+the coboundary operator is the exterior derivative $d$, and the condition
+$\delta^2 = 0$ is exactly $d^2 = 0$.
+
+\begin{leancode}
+instance deRhamCochainComplex {R : Type u} {(*\ensuremath{\Omega}*) : Nat (*\ensuremath{\rightarrow}*) Type u}
+    [CommutativeRing R] [DifferentialForms R (*\ensuremath{\Omega}*)] :
+    CochainComplex R (*\ensuremath{\Omega}*) where
+  add := DifferentialForms.add
+  zero := DifferentialForms.zero
+  neg := DifferentialForms.neg
+  coboundary := DifferentialForms.d
+  coboundary_add := DifferentialForms.d_add
+  coboundary_squared := DifferentialForms.d_squared
+  ...
+\end{leancode}
+
+\begin{definition}[de Rham Cohomology Class]
+\label{def:derham-class}
+\index{de Rham cohomology!class}
+A \emph{de Rham cohomology class} is a closed form modulo exact forms.
+This is precisely a \ilean{CohomologyClass} for the de Rham cochain complex.
+\end{definition}
+
+\begin{leancode}
+def DeRhamCohomologyClass (R : Type u) ((*\ensuremath{\Omega}*) : Nat (*\ensuremath{\rightarrow}*) Type u)
+    [CommutativeRing R] [DifferentialForms R (*\ensuremath{\Omega}*)] (k : Nat) :=
+  CohomologyClass R (*\ensuremath{\Omega}*) k
+\end{leancode}
+
+\begin{theorem}
+Every exact form represents the zero cohomology class.
+\end{theorem}
+
+\begin{leancode}
+theorem exact_is_zero_class (k : Nat) ((*\ensuremath{\eta}*) : (*\ensuremath{\Omega}*) k) ((*\ensuremath{\omega}*) : (*\ensuremath{\Omega}*) (k + 1))
+    (h : d k (*\ensuremath{\eta}*) = (*\ensuremath{\omega}*)) :
+    CochainComplex.IsCoboundary k (*\ensuremath{\omega}*) := (*\ensuremath{\langle}*)(*\ensuremath{\eta}*), h(*\ensuremath{\rangle}*)
+\end{leancode}
+
+%% ====================================================================
+\section{The de Rham Theorem and Stokes' Theorem}
+\label{sec:derham-theorem}
+\index{de Rham theorem}\index{Stokes' theorem}
+
+\begin{definition}[Stokes Data]
+\label{def:stokes-data}
+\index{Stokes' theorem!data}
+\emph{Stokes data} on a space $M$ provides singular chains, differential
+forms, boundary and exterior derivative operators, and an integration
+pairing relating them.
+\end{definition}
+
+\leanref{AlgebraicTopology/DeRhamTheorem}{84}
+
+\begin{leancode}
+structure StokesData (M : Type u) (R : Type u)
+    [CommutativeRing R] [TopologicalSpace M] where
+  Chain : Nat -> Type u
+  Form : Nat -> Type u
+  boundary : (*\ensuremath{\forall}*) (k : Nat), Chain (k + 1) -> Chain k
+  exteriorD : (*\ensuremath{\forall}*) (k : Nat), Form k -> Form (k + 1)
+  boundary_squared : (*\ensuremath{\forall}*) (k : Nat) (c : Chain (k + 2)),
+    boundary k (boundary (k + 1) c) = zeroChain k
+  d_squared : (*\ensuremath{\forall}*) (k : Nat) (omega : Form k),
+    exteriorD (k + 1) (exteriorD k omega) = zeroForm (k + 2)
+  integrate : (*\ensuremath{\forall}*) (k : Nat), Form k -> Chain k -> R
+  ...
+\end{leancode}
+
+\begin{theorem}[Stokes' Theorem]
+\label{thm:stokes}
+\index{Stokes' theorem!statement}
+For any form $\omega$ and chain $\sigma$:
+\[
+  \int_{\partial\sigma} \omega = \int_\sigma d\omega.
+\]
+\end{theorem}
+
+\begin{leancode}
+axiom stokes_theorem (S : StokesData M R) (k : Nat)
+    (omega : S.Form k) (sigma : S.Chain (k + 1)) :
+    S.integrate k omega (S.boundary k sigma) =
+      S.integrate (k + 1) (S.exteriorD k omega) sigma
+\end{leancode}
+
+\begin{theorem}[de Rham Isomorphism]
+\label{thm:derham-iso}
+\index{de Rham theorem!isomorphism}
+For smooth manifolds, de Rham cohomology is isomorphic to singular
+cohomology:
+\[
+  H^k_{\mathrm{dR}}(M) \cong H^k(M; R).
+\]
+\end{theorem}
+
+\begin{leancode}
+axiom deRham_isomorphism (M : Type u) (R : Type u)
+    [CommutativeRing R] [TopologicalSpace M] (k : Nat) :
+    (*\ensuremath{\exists}*) (f : DeRhamCohomologyGroup M R k (*\ensuremath{\rightarrow}*)
+           SingularCohomologyGroup M R k)
+      (g : SingularCohomologyGroup M R k (*\ensuremath{\rightarrow}*)
+           DeRhamCohomologyGroup M R k),
+      ((*\ensuremath{\forall}*) x, g (f x) = x) (*\ensuremath{\land}*) ((*\ensuremath{\forall}*) y, f (g y) = y)
+\end{leancode}
+
+\subsection{The Poincar\'{e} Lemma}
+\index{Poincare lemma@Poincar\'{e} lemma}
+
+\begin{theorem}[Poincar\'{e} Lemma]
+\label{thm:poincare-lemma}
+On a contractible space, every closed form of positive degree is exact.
+Equivalently, $H^k_{\mathrm{dR}}(M) = 0$ for $k > 0$ when $M$ is contractible.
+\end{theorem}
+
+\begin{leancode}
+axiom poincare_lemma (M : Type u) (R : Type u)
+    [CommutativeRing R] [TopologicalSpace M]
+    (k : Nat) (hk : k > 0)
+    (h_contractible : IsContractible M) :
+    (*\ensuremath{\exists}*) (zero_class : DeRhamCohomologyGroup M R k),
+      (*\ensuremath{\forall}*) (x : DeRhamCohomologyGroup M R k), x = zero_class
+\end{leancode}
+
+The Poincar\'{e} lemma is the local statement: on sufficiently small
+(contractible) open sets, every closed form is exact.  The global failure
+of this statement --- the existence of closed forms that are not exact ---
+is precisely what de Rham cohomology measures.
+
+%% ====================================================================
+\section{The Mayer--Vietoris Sequence}
+\label{sec:mayer-vietoris}
+\index{Mayer--Vietoris sequence}
+
+The Mayer--Vietoris sequence is the principal computational tool in de Rham
+cohomology.  Given an open cover $M = U \cup V$, it provides a long exact
+sequence relating the cohomology of $M$ to that of $U$, $V$, and $U \cap V$.
+
+\begin{leancode}
+structure MayerVietorisData (M : Type u) (R : Type u)
+    [CommutativeRing R] [TopologicalSpace M] where
+  U : M -> Prop
+  V : M -> Prop
+  U_open : TopologicalSpace.IsOpen U
+  V_open : TopologicalSpace.IsOpen V
+  covers : (*\ensuremath{\forall}*) (x : M), U x (*\ensuremath{\lor}*) V x
+\end{leancode}
+
+\begin{theorem}[Mayer--Vietoris Long Exact Sequence]
+\label{thm:mayer-vietoris}
+\index{Mayer--Vietoris sequence!exactness}
+For $M = U \cup V$ open, there is a long exact sequence
+\[
+  \cdots \to H^k(M) \to H^k(U) \oplus H^k(V) \to H^k(U \cap V)
+  \xrightarrow{\delta} H^{k+1}(M) \to \cdots
+\]
+with exactness at all three nodes.
+\end{theorem}
+
+\begin{leancode}
+structure MayerVietorisExact (M : Type u) (R : Type u)
+    [CommutativeRing R] [TopologicalSpace M]
+    (mv : MayerVietorisData M R) where
+  restrictU : (*\ensuremath{\forall}*) (k : Nat), DeRhamCohomologyGroup M R k (*\ensuremath{\rightarrow}*) ...
+  restrictV : (*\ensuremath{\forall}*) (k : Nat), DeRhamCohomologyGroup M R k (*\ensuremath{\rightarrow}*) ...
+  connecting : (*\ensuremath{\forall}*) (k : Nat),
+    DeRhamCohomologyGroup M R k (*\ensuremath{\rightarrow}*) DeRhamCohomologyGroup M R (k + 1)
+  exact_at_UV : ...
+  exact_at_UV_cap : ...
+  exact_at_M : ...
+
+noncomputable axiom mayerVietoris_exists
+    (mv : MayerVietorisData M R) :
+    MayerVietorisExact M R mv
+\end{leancode}
+
+The formalization also includes homotopy invariance of de Rham cohomology,
+the dimension axiom ($H^0$ of a connected space is $R$), and the Euler
+characteristic as a homotopy invariant.
+
+\begin{leancode}
+axiom deRham_homotopy_invariance (M N : Type u) (R : Type u)
+    [CommutativeRing R] [TopologicalSpace M] [TopologicalSpace N]
+    (k : Nat) (f : M -> N) (g : N -> M)
+    (h_left : (*\ensuremath{\forall}*) m, g (f m) = m) (h_right : (*\ensuremath{\forall}*) n, f (g n) = n) :
+    (*\ensuremath{\exists}*) (phi : DeRhamCohomologyGroup M R k (*\ensuremath{\rightarrow}*)
+             DeRhamCohomologyGroup N R k)
+      (psi : DeRhamCohomologyGroup N R k (*\ensuremath{\rightarrow}*)
+             DeRhamCohomologyGroup M R k),
+      ((*\ensuremath{\forall}*) x, psi (phi x) = x) (*\ensuremath{\land}*) ((*\ensuremath{\forall}*) y, phi (psi y) = y)
+\end{leancode}
+
+%% ====================================================================
+\subsection*{Historical Remarks}
+\index{de Rham theorem!history}
+
+Georges de Rham proved his theorem in 1931: the cohomology groups computed
+from differential forms are isomorphic to the singular cohomology groups
+with real coefficients.  The isomorphism is mediated by the integration
+pairing (Stokes' theorem), making it a profound connection between analysis
+and topology.
+
+The Poincar\'{e} lemma goes back to Poincar\'{e}'s work on exact
+differentials in multiply connected domains (1887).  Witten's supersymmetric
+proof of the Morse inequalities (1982) reinterprets the de Rham complex as
+the Hilbert space of a supersymmetric quantum mechanics model, with $d$ as
+the supercharge $Q$ and $d^2 = 0$ as the nilpotency $Q^2 = 0$.
+
+The Mayer--Vietoris sequence, systematically exploited by Bott and Tu
+(1982), is the inductive engine that computes the cohomology of spheres,
+projective spaces, Grassmannians, and ultimately the classifying spaces
+$BU$ and $BO$ relevant to $K$-theory.

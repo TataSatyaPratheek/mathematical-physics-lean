@@ -1,0 +1,231 @@
+\chapter{Cosmology}
+\label{ch:cosmology}
+
+\begin{quote}
+\textit{``If you are out to describe the truth, leave elegance to the tailor.''}
+\hfill --- Ludwig Boltzmann
+\end{quote}
+
+\begin{quote}
+\textit{``Kosmologische Betrachtungen zur allgemeinen Relativitaetstheorie.''}
+\hfill --- A.\ Einstein (1917), introducing the cosmological constant
+\end{quote}
+
+\medskip\noindent
+General relativity, applied to the universe as a whole, yields the
+Friedmann--Lema\^{i}tre--Robertson--Walker (FLRW) cosmology: a
+homogeneous, isotropic universe whose expansion is governed by
+Friedmann's equations.  This chapter develops the FLRW metric, the
+Hubble parameter, the Friedmann equations, the cosmological redshift,
+and the cosmological singularity.
+\index{cosmology}
+\index{FLRW metric}
+
+%% ----------------------------------------------------------------
+\section{The FLRW Metric}
+\label{sec:flrw}
+%% ----------------------------------------------------------------
+
+\index{FLRW metric!definition}
+\index{scale factor}
+
+The FLRW metric describes a universe with homogeneous and isotropic
+spatial slices, parametrized by a scale factor $a(t)$ and a spatial
+curvature parameter $k \in \{-1, 0, +1\}$:
+\[
+ds^2 = -dt^2 + a(t)^2\left[\frac{dr^2}{1-kr^2} + r^2\,d\Omega^2\right].
+\]
+
+\begin{leancode}
+structure FLRWData (M : Type u) (R : Type u) [OrderedField R] where
+  scaleFactor : R -> R
+  curvatureParam : R
+  cosmicTime : M -> R
+  metric : PseudoRiemannianMetric M R
+  lc : LeviCivitaConnection M R metric
+  scale_positive : forall (t : R),
+    OrderedField.lt Semiring.zero (scaleFactor t)
+\end{leancode}
+
+\leanref{Cosmology}{78}
+
+%% ----------------------------------------------------------------
+\section{The Hubble Parameter}
+\label{sec:hubble}
+%% ----------------------------------------------------------------
+
+\index{Hubble parameter}
+
+The \emph{Hubble parameter} $H(t) = \dot{a}(t)/a(t)$ measures the rate
+of expansion:
+
+\begin{leancode}
+noncomputable axiom hubbleParameter [OrderedField R]
+    (scaleFactor : R -> R) (t : R) : R
+
+noncomputable def hubbleConstant [OrderedField R]
+    (scaleFactor : R -> R) (t0 : R) : R :=
+  hubbleParameter scaleFactor t0
+\end{leancode}
+
+\leanref{Cosmology}{98}
+
+%% ----------------------------------------------------------------
+\section{Friedmann Equations}
+\label{sec:friedmann}
+%% ----------------------------------------------------------------
+
+\index{Friedmann equations}
+\index{cosmological constant}
+
+The Einstein equations for the FLRW metric reduce to two ordinary
+differential equations for $a(t)$.
+
+\begin{theorem}[First Friedmann equation]
+\label{thm:friedmann-1}
+\[
+H^2 = \frac{8\pi G}{3}\rho - \frac{k}{a^2} + \frac{\Lambda}{3}.
+\]
+\end{theorem}
+
+\begin{leancode}
+axiom friedmann_equation
+    (flrw : FLRWData M R)
+    (fluid : CosmologicalFluid R)
+    (cosmologicalConstant : R) (coupling : R) (t : R) :
+    Semiring.mul (hubbleParameter flrw.scaleFactor t)
+                  (hubbleParameter flrw.scaleFactor t) =
+    Semiring.add
+      (Semiring.add
+        (Semiring.mul coupling (fluid.density t))
+        (Ring.neg (Semiring.mul flrw.curvatureParam
+          (Field.field_inv (Semiring.mul
+            (flrw.scaleFactor t) (flrw.scaleFactor t))))))
+      cosmologicalConstant
+\end{leancode}
+
+\leanref{Cosmology}{123}
+
+\begin{theorem}[Acceleration equation]
+\label{thm:acceleration}
+Under the strong energy condition ($\rho + 3P \geq 0$) and zero
+cosmological constant, the expansion decelerates: $q \geq 0$.
+\end{theorem}
+
+\begin{leancode}
+axiom acceleration_equation (flrw : FLRWData M R)
+    (fluid : CosmologicalFluid R) (coupling : R)
+    (cosmologicalConstant : R) (t : R) :
+    (OrderedField.le Semiring.zero
+      (Semiring.add (fluid.density t)
+        (Semiring.add
+          (Semiring.add (fluid.pressure t) (fluid.pressure t))
+          (fluid.pressure t)))) ->
+    (cosmologicalConstant = Semiring.zero) ->
+    (OrderedField.lt Semiring.zero coupling) ->
+    OrderedField.le Semiring.zero
+      (decelerationParameter flrw.scaleFactor t)
+\end{leancode}
+
+\leanref{Cosmology}{152}
+
+%% ----------------------------------------------------------------
+\section{Cosmological Redshift}
+\label{sec:redshift}
+%% ----------------------------------------------------------------
+
+\index{cosmological redshift}
+
+Light emitted at time $t_{\text{emit}}$ and observed at $t_{\text{obs}}$
+is stretched by the expansion: $1 + z = a(t_{\text{obs}})/a(t_{\text{emit}})$.
+
+\begin{leancode}
+axiom cosmological_redshift (scaleFactor : R -> R)
+    (t_emit t_obs : R) :
+    Semiring.add Semiring.one
+      (cosmologicalRedshift scaleFactor t_emit t_obs) =
+    Semiring.mul (scaleFactor t_obs)
+      (Field.field_inv (scaleFactor t_emit))
+\end{leancode}
+
+\leanref{Cosmology}{183}
+
+%% ----------------------------------------------------------------
+\section{Matter-Dominated Expansion}
+\label{sec:matter-dominated}
+%% ----------------------------------------------------------------
+
+\index{matter-dominated universe}
+
+In a spatially flat ($k=0$), pressureless ($P=0$, ``dust'') universe, the
+scale factor grows as $a(t) \propto t^{2/3}$:
+
+\begin{leancode}
+axiom matter_dominated_expansion (flrw : FLRWData M R)
+    (fluid : CosmologicalFluid R)
+    (h_flat : flrw.curvatureParam = Semiring.zero)
+    (h_dust : forall (t : R),
+      fluid.pressure t = Semiring.zero) :
+    forall (t1 t2 : R),
+      Semiring.mul
+        (Semiring.mul (Semiring.mul (flrw.scaleFactor t1)
+          (flrw.scaleFactor t1)) (flrw.scaleFactor t1))
+        (Semiring.mul t2 t2) =
+      Semiring.mul
+        (Semiring.mul (Semiring.mul (flrw.scaleFactor t2)
+          (flrw.scaleFactor t2)) (flrw.scaleFactor t2))
+        (Semiring.mul t1 t1)
+\end{leancode}
+
+\leanref{Cosmology}{194}
+
+This states $a(t_1)^3 \cdot t_2^2 = a(t_2)^3 \cdot t_1^2$, equivalent to
+$a^3/t^2 = \text{const}$, which encodes $a \propto t^{2/3}$ without
+requiring exponentiation.
+
+%% ----------------------------------------------------------------
+\section{The Cosmological Singularity}
+\label{sec:big-bang}
+%% ----------------------------------------------------------------
+
+\index{Big Bang singularity}
+\index{cosmological singularity}
+
+The Hawking--Penrose singularity theorems, applied to an expanding
+universe satisfying the strong energy condition, imply that the universe
+began in a singularity:
+
+\begin{theorem}[Cosmological singularity]
+\label{thm:cosmological-singularity}
+An expanding FLRW universe satisfying the strong energy condition
+($\rho + 3P \geq 0$) is past-incomplete: there exists a time $t_0$
+where $a(t_0) \to 0$.
+\end{theorem}
+
+\begin{leancode}
+axiom cosmological_singularity (flrw : FLRWData M R)
+    (fluid : CosmologicalFluid R)
+    (h_sec : forall (t : R), OrderedField.le Semiring.zero
+      (Semiring.add (fluid.density t)
+        (Semiring.add
+          (Semiring.add (fluid.pressure t) (fluid.pressure t))
+          (fluid.pressure t)))) :
+    Exists (fun (t0 : R) => forall (bound : R),
+      OrderedField.lt Semiring.zero bound ->
+      OrderedField.lt (flrw.scaleFactor t0) bound)
+\end{leancode}
+
+\leanref{Cosmology}{222}
+
+\begin{remark}[Historical note]
+\index{Friedmann, A.}
+\index{Lema\^{i}tre, G.}
+\index{Hubble, E.}
+Friedmann (1922) showed that Einstein's equations admit expanding
+solutions.  Lema\^{i}tre (1927) independently derived the expanding
+universe and predicted the velocity--distance relation.  Hubble's 1929
+observations confirmed the expansion.  Einstein introduced the cosmological
+constant $\Lambda$ in 1917 to obtain a static universe; its modern
+reinterpretation as dark energy driving accelerating expansion is one of
+the great discoveries of late-20th-century cosmology.
+\end{remark}

@@ -1,0 +1,292 @@
+\chapter{Singularity Theorems}
+\label{ch:singularity}
+
+\begin{quote}
+\textit{``The greatest enemy of knowledge is not ignorance, it is the illusion
+of knowledge.''}
+\hfill --- S.W.\ Hawking
+\end{quote}
+
+\begin{quote}
+\textit{``The mathematical notion of a trapped surface turned out to be exactly the
+right concept for making the argument work.''}
+\hfill --- Roger Penrose, 2020 Nobel Lecture
+\end{quote}
+
+\medskip\noindent
+The singularity theorems of Penrose (1965), Hawking (1967), and
+Hawking--Penrose (1970) are among the most profound results in
+mathematical physics.  They show that singularities (geodesic
+incompleteness) are \emph{generic} in general relativity---not artifacts
+of special symmetry---under physically reasonable energy conditions.
+This chapter formalizes the energy conditions, the Raychaudhuri focusing
+theorem, and the three singularity theorems, culminating in the cosmic
+censorship conjecture.
+\index{singularity theorems}
+
+%% ----------------------------------------------------------------
+\section{Energy Conditions}
+\label{sec:energy-conditions}
+%% ----------------------------------------------------------------
+
+\index{energy condition!null (NEC)}
+\index{energy condition!strong (SEC)}
+\index{energy condition!weak (WEC)}
+
+The singularity theorems require assumptions about the matter content,
+encoded as energy conditions:
+
+\begin{definition}[Energy conditions]
+\label{def:energy-conditions}
+\begin{itemize}
+  \item \textbf{Null energy condition (NEC):}
+    $\Ric(k,k) \geq 0$ for all null vectors $k$.
+  \item \textbf{Strong energy condition (SEC):}
+    $\Ric(v,v) \geq 0$ for all timelike vectors $v$.
+  \item \textbf{Weak energy condition (WEC):}
+    $T(v,v) \geq 0$ for all timelike vectors $v$.
+\end{itemize}
+\end{definition}
+
+\begin{leancode}
+structure NullEnergyCondition (M : Type u) (R : Type u)
+    [OrderedField R]
+    (g : PseudoRiemannianMetric M R)
+    (lc : LeviCivitaConnection M R g)
+    (ricci : RicciTensor M R g lc) where
+  ric_null_nonneg : forall (p : M) (k : Derivation M R p),
+    g.inner p k k = Semiring.zero ->
+    OrderedField.le Semiring.zero (ricci.ric p k k)
+
+structure StrongEnergyCondition (M : Type u) (R : Type u)
+    [OrderedField R]
+    (g : PseudoRiemannianMetric M R)
+    (lc : LeviCivitaConnection M R g)
+    (ricci : RicciTensor M R g lc) where
+  ric_timelike_nonneg : forall (p : M) (v : Derivation M R p),
+    OrderedField.lt (g.inner p v v) Semiring.zero ->
+    OrderedField.le Semiring.zero (ricci.ric p v v)
+
+structure WeakEnergyCondition (M : Type u) (R : Type u)
+    [OrderedField R]
+    (g : PseudoRiemannianMetric M R)
+    (matter : StressEnergyTensor M R g) where
+  energy_nonneg : forall (p : M) (v : Derivation M R p),
+    OrderedField.lt (g.inner p v v) Semiring.zero ->
+    OrderedField.le Semiring.zero (matter.T p v v)
+\end{leancode}
+
+\leanref{SingularityTheorems}{50}
+
+The SEC implies the NEC (by a limiting argument as a timelike vector
+approaches null):
+
+\begin{leancode}
+axiom strong_implies_null
+    (sec : StrongEnergyCondition M R g lc ricci) :
+    NullEnergyCondition M R g lc ricci
+\end{leancode}
+
+\leanref{SingularityTheorems}{170}
+
+%% ----------------------------------------------------------------
+\section{The Raychaudhuri Equation}
+\label{sec:raychaudhuri}
+%% ----------------------------------------------------------------
+
+\index{Raychaudhuri equation}
+\index{focusing theorem}
+
+The Raychaudhuri equation governs the evolution of the expansion scalar
+$\theta$ along a geodesic congruence:
+\[
+\frac{d\theta}{d\lambda} = -\frac{1}{n}\theta^2 - \sigma^2 + \omega^2 - R_{ab}k^a k^b.
+\]
+
+Under the NEC and for irrotational congruences, $\frac{d\theta}{d\lambda} \leq -\frac{1}{n}\theta^2$:
+initially converging null geodesics ($\theta_0 < 0$) must develop a
+conjugate point (caustic) in finite affine parameter.
+
+\begin{theorem}[Raychaudhuri focusing]
+\label{thm:raychaudhuri}
+If the NEC holds and a null geodesic congruence has initial convergence
+$\theta_0 < 0$, then $\theta \to -\infty$ in finite affine parameter.
+\end{theorem}
+
+\begin{leancode}
+axiom raychaudhuri_focusing
+    (nec : NullEnergyCondition M R g lc ricci)
+    (geo : Geodesic M R lc.toCovariantDerivative)
+    (h_null : Geodesic.IsNull (g := g) geo)
+    (s0 : R)
+    (h_converging : OrderedField.lt
+      (expansionScalar geo s0) Semiring.zero) :
+    Exists (fun (s1 : R) =>
+      OrderedField.lt s0 s1 /\
+      forall (bound : R),
+        OrderedField.lt bound Semiring.zero ->
+        OrderedField.lt (expansionScalar geo s1) bound)
+\end{leancode}
+
+\leanref{SingularityTheorems}{231}
+
+%% ----------------------------------------------------------------
+\section{The Penrose Singularity Theorem (1965)}
+\label{sec:penrose}
+%% ----------------------------------------------------------------
+
+\index{Penrose singularity theorem}
+\index{Nobel Prize 2020}
+
+\begin{theorem}[Penrose, 1965]
+\label{thm:penrose}
+If a spacetime $(M,g)$ satisfies:
+\begin{enumerate}[label=(\arabic*)]
+  \item the null energy condition,
+  \item there exists a closed trapped surface, and
+  \item the spacetime is globally hyperbolic,
+\end{enumerate}
+then the spacetime is geodesically incomplete.
+\end{theorem}
+
+\begin{mathbox}
+NEC + trapped surface + global hyperbolicity $\implies$ geodesic incompleteness.
+\end{mathbox}
+
+\begin{leanbox}
+\begin{leancode}
+axiom penrose_singularity
+    (nec : NullEnergyCondition M R g lc ricci)
+    (trapped : TrappedSurface M R g)
+    (h_trapped : trapped.isTrapped)
+    (gh : GloballyHyperbolic M R g) :
+    GeodesicIncomplete lc
+\end{leancode}
+\end{leanbox}
+
+\leanref{SingularityTheorems}{123}
+
+This was the first modern singularity theorem.  Penrose received the
+2020 Nobel Prize in Physics ``for the discovery that black hole formation
+is a robust prediction of the general theory of relativity.''
+
+%% ----------------------------------------------------------------
+\section{The Hawking Singularity Theorem (1967)}
+\label{sec:hawking}
+%% ----------------------------------------------------------------
+
+\index{Hawking singularity theorem}
+
+\begin{theorem}[Hawking, 1967]
+\label{thm:hawking}
+If a spacetime satisfies the strong energy condition and the universe is
+expanding, then the spacetime is past-incomplete (Big Bang singularity).
+\end{theorem}
+
+\begin{leancode}
+axiom hawking_singularity
+    (sec : StrongEnergyCondition M R g lc ricci)
+    (expanding : ExpandingUniverse M R g lc)
+    (h_expanding : expanding.isExpanding) :
+    GeodesicIncomplete lc
+\end{leancode}
+
+\leanref{SingularityTheorems}{152}
+
+%% ----------------------------------------------------------------
+\section{The Hawking--Penrose Theorem (1970)}
+\label{sec:hawking-penrose}
+%% ----------------------------------------------------------------
+
+\index{Hawking--Penrose theorem}
+
+\begin{theorem}[Hawking--Penrose, 1970]
+\label{thm:hawking-penrose}
+If a spacetime satisfies:
+\begin{enumerate}[label=(\arabic*)]
+  \item the strong energy condition,
+  \item the generic condition (every geodesic encounters curvature),
+  \item no closed timelike curves, and
+  \item there exists a closed trapped surface,
+\end{enumerate}
+then the spacetime is geodesically incomplete.
+\end{theorem}
+
+\begin{leancode}
+axiom hawking_penrose_1970
+    (sec : StrongEnergyCondition M R g lc ricci)
+    (generic : forall (geo : Geodesic M R lc.toCovariantDerivative),
+      Exists (fun (s : R) =>
+        Exists (fun (v : Derivation M R (geo.point s)) =>
+          ricci.ric (geo.point s) v v <> Semiring.zero)))
+    (chronology : forall (p : M),
+      Not (ChronologicalFuture g p p))
+    (trapped : TrappedSurface M R g)
+    (h_trapped : trapped.isTrapped) :
+    GeodesicIncomplete lc
+\end{leancode}
+
+\leanref{SingularityTheorems}{195}
+
+This is the definitive singularity theorem, subsuming both Penrose (1965)
+and Hawking (1967) as special cases.
+
+%% ----------------------------------------------------------------
+\section{Cosmic Censorship}
+\label{sec:cosmic-censorship}
+%% ----------------------------------------------------------------
+
+\index{cosmic censorship!weak}
+\index{cosmic censorship!strong}
+\index{naked singularity}
+
+\begin{quote}
+\textit{``Does there exist a `cosmic censor' who forbids the appearance of
+naked singularities, clothing each one in an absolute event horizon?''}
+\hfill --- Roger Penrose (1969)
+\end{quote}
+
+\paragraph{Weak cosmic censorship.}
+Singularities arising from gravitational collapse of physically reasonable
+matter are hidden inside event horizons:
+
+\begin{leancode}
+axiom weak_cosmic_censorship
+    (_nec : NullEnergyCondition M R g lc ricci)
+    (_trapped : TrappedSurface M R g) :
+    Exists (fun (horizon : M -> Prop) =>
+      Exists (fun (exterior : M -> Prop) =>
+        forall (p : M), horizon p -> Not (exterior p)))
+\end{leancode}
+
+\leanref{SingularityTheorems}{283}
+
+\paragraph{Strong cosmic censorship.}
+The maximal globally hyperbolic development is inextendible---general
+relativity is deterministic:
+
+\begin{leancode}
+axiom strong_cosmic_censorship
+    (_sec : StrongEnergyCondition M R g lc ricci)
+    (_gh : GloballyHyperbolic M R g) :
+    forall (M' : Type u) (g' : PseudoRiemannianMetric M' R)
+      (embed : M -> M')
+      (_gh' : GloballyHyperbolic M' R g'),
+      (forall (p q : M), CausalFuture g p q ->
+        CausalFuture g' (embed p) (embed q)) ->
+      forall (q : M'), Exists (fun (p : M) => embed p = q)
+\end{leancode}
+
+\leanref{SingularityTheorems}{304}
+
+\begin{remark}[Historical note]
+\index{Penrose, R.}
+\index{Hawking, S.W.}
+The singularity theorems represent a triumph of the global methods in
+general relativity.  Before Penrose's 1965 theorem, it was widely
+believed that singularities were artifacts of the high symmetry of
+exact solutions (Schwarzschild, FLRW).  Penrose showed that singularities
+are \emph{generic}: any spacetime containing a trapped surface (regardless
+of symmetry) must be geodesically incomplete.  The cosmic censorship
+conjectures remain among the great open problems of mathematical physics.
+\end{remark}

@@ -1,0 +1,12 @@
+/.lake
+.DS_Store
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.idx
+*.blg
+*.ilg
+*.ind
+missfont.log

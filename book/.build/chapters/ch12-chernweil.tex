@@ -1,0 +1,331 @@
+\chapter{Chern--Weil Theory}
+\label{ch:chernweil}
+
+\begin{quote}
+\itshape
+``The Chern--Weil theorem is one of the most beautiful results in
+differential geometry: topology is encoded in curvature.''
+--- S.S.~Chern (1979)
+\end{quote}
+
+\noindent
+Chern--Weil theory is the bridge between the curvature of a connection
+(a local, geometric quantity) and the characteristic classes of a bundle
+(global, topological invariants).  The Chern--Weil homomorphism maps
+invariant polynomials on the Lie algebra to cohomology classes of the
+base manifold, and the resulting characteristic classes --- Chern classes,
+Pontryagin classes, the Euler class --- are independent of the choice
+of connection.  This chapter formalizes these constructions following
+\leanfile{AlgebraicTopology/ChernWeil}.
+
+%% ====================================================================
+\section{Invariant Polynomials}
+\label{sec:invariant-polynomials}
+\index{invariant polynomial}
+
+\begin{definition}[Invariant Polynomial]
+\label{def:invariant-polynomial}
+\index{invariant polynomial!definition}
+An \emph{invariant polynomial} on a Lie algebra $\mathfrak{g}$ is a
+polynomial function $P : \mathfrak{g} \to R$ that is invariant under
+the adjoint action: $P(\Ad(g)X) = P(X)$ for all $g \in G$, $X \in \mathfrak{g}$.
+\end{definition}
+
+\leanref{AlgebraicTopology/ChernWeil}{95}
+
+\begin{leancode}
+structure InvariantPolynomial (R : Type u) (g : Type u)
+    [CommutativeRing R] where
+  eval : g -> R
+  degree : Nat
+  degree_pos : degree > 0
+\end{leancode}
+
+The ring of invariant polynomials $I(G)$ depends on the structure group:
+\begin{itemize}
+  \item $I(U(n)) = R[c_1, \ldots, c_n]$ --- Chern classes.
+  \item $I(O(n)) = R[p_1, \ldots, p_{\lfloor n/2 \rfloor}]$ --- Pontryagin classes.
+  \item $I(SO(2n)) = R[p_1, \ldots, p_{n-1}, e]$ --- Pontryagin classes plus the Euler class.
+\end{itemize}
+
+%% ====================================================================
+\section{The Chern--Weil Homomorphism}
+\label{sec:chern-weil-hom}
+\index{Chern--Weil homomorphism}
+
+Given an invariant polynomial $P$ of degree $k$ and the curvature 2-form
+$\Omega$ of a connection, the Chern--Weil form $P(\Omega)$ is a closed
+$2k$-form on $M$.  Its cohomology class is independent of the connection.
+
+\begin{sidebyside}
+\begin{mathbox}
+\textbf{Chern--Weil Form.}  Given $P$ of degree $k$ and curvature $\Omega$,
+$P(\Omega) \in \Omega^{2k}(M)$ is closed: $dP(\Omega) = 0$.
+Independence of connection: $[P(\Omega_1)] = [P(\Omega_2)] \in H^{2k}_{\mathrm{dR}}(M)$.
+\end{mathbox}
+\end{sidebyside}
+\sidegap
+\begin{sidebyside}
+\begin{leancode}
+noncomputable axiom chernWeilForm
+  (P : InvariantPolynomial R g)
+  (Omega : M -> R) : M -> R
+
+axiom chernWeil_closed
+  (P : InvariantPolynomial R g)
+  (Omega : M -> R) (sigma : M -> R) :
+  integrationPairing
+    (2 * P.degree + 1)
+    (chernWeilForm P Omega) sigma =
+    Semiring.zero
+\end{leancode}
+\end{sidebyside}
+
+\begin{theorem}[Connection Independence]
+\label{thm:connection-independence}
+\index{Chern--Weil homomorphism!connection independence}
+The cohomology class $[P(\Omega)]$ depends only on the isomorphism class
+of the bundle, not on the choice of connection.
+\end{theorem}
+
+\begin{leancode}
+axiom chern_weil_independent
+    (P : InvariantPolynomial R g)
+    (Omega1 Omega2 : M -> R)
+    (k : Nat) (sigma : M -> R) :
+    integrationPairing (2 * P.degree)
+      (fun p => Semiring.add (chernWeilForm P Omega1 p)
+        (Ring.neg (chernWeilForm P Omega2 p)))
+      sigma = Semiring.zero
+\end{leancode}
+
+The independence proof uses the \emph{transgression formula} of Chern--Simons:
+$P(\Omega_1) - P(\Omega_0) = d(\mathrm{TP}(\omega_0, \omega_1))$,
+where $\mathrm{TP}$ is the Chern--Simons form.
+
+%% ====================================================================
+\section{Chern Classes}
+\label{sec:chern-classes}
+\index{Chern class}
+
+\begin{definition}[First Chern Class]
+\label{def:first-chern}
+\index{Chern class!first}
+The \emph{first Chern class} of a $U(1)$ bundle is $c_1 = [F/(2\pi)]
+\in H^2(M; \mathbb{Z})$, where $F$ is the curvature 2-form.
+\end{definition}
+
+\begin{leancode}
+axiom firstChernClass {M : Type u} {R : Type u}
+    [CommutativeRing R] [TopologicalSpace M]
+    (F : M -> R) : DeRhamCohomologyGroup M R 2
+\end{leancode}
+
+\begin{theorem}[Topological Invariance]
+\label{thm:c1-topological}
+\index{Chern class!topological invariance}
+The first Chern class depends only on the bundle, not the connection.
+\end{theorem}
+
+\begin{leancode}
+axiom first_chern_topological (P : U1Bundle M R)
+    (omega1 omega2 : P.ConnectionType) :
+    firstChernClass (P.curvature omega1) =
+      firstChernClass (P.curvature omega2)
+\end{leancode}
+
+\begin{theorem}[Chern Number Integrality]
+\label{thm:chern-integrality}
+\index{Chern class!integrality}
+The integral of $c_1$ over any compact 2-cycle is an integer (up to a
+fixed normalization).  This is the mathematical content of Dirac's
+magnetic monopole quantization condition.
+\end{theorem}
+
+\begin{leancode}
+axiom chern_number_integral (F : M -> R) (sigma : M -> R) :
+    (*\ensuremath{\exists}*) (n : Int), integrationPairing 2 F sigma =
+      Semiring.mul chernNumberNormalization (integerToScalar n)
+\end{leancode}
+
+The \emph{second Chern class} (instanton number) for $SU(2)$ bundles lives
+in $H^4(M; \mathbb{Z})$:
+
+\begin{leancode}
+axiom secondChernClass (F : M -> R) :
+    DeRhamCohomologyGroup M R 4
+\end{leancode}
+
+%% ====================================================================
+\section{Pontryagin Classes and the Euler Class}
+\label{sec:pontryagin-euler}
+\index{Pontryagin class}\index{Euler class}
+
+\begin{definition}[Pontryagin Classes]
+\label{def:pontryagin}
+\index{Pontryagin class!definition}
+The \emph{$k$-th Pontryagin class} $p_k \in H^{4k}(M; R)$ of a real
+vector bundle is defined via the Chern--Weil homomorphism applied to
+$\Tr(\Omega^{2k})$.
+\end{definition}
+
+\begin{leancode}
+axiom pontryaginClass {M : Type u} {R : Type u}
+    [CommutativeRing R] [TopologicalSpace M]
+    (k : Nat) (Omega : M -> R) :
+    DeRhamCohomologyGroup M R (4 * k)
+
+axiom pontryagin_topological (k : Nat) (Omega1 Omega2 : M -> R) :
+    pontryaginClass k Omega1 = pontryaginClass k Omega2
+\end{leancode}
+
+For 4-manifolds, the first Pontryagin class $p_1$ appears in the Hirzebruch
+signature formula: $\sigma(M) = \frac{1}{3} \int_M p_1$.
+
+\begin{definition}[Euler Class]
+\label{def:euler-class}
+\index{Euler class!definition}
+The \emph{Euler class} $e(E) \in H^{2n}(M; R)$ of an oriented rank-$2n$
+real vector bundle satisfies $e(E)^2 = p_n(E)$ and detects the obstruction
+to the existence of a nowhere-vanishing section.
+\end{definition}
+
+\begin{leancode}
+axiom eulerClass (Omega : M -> R) (n : Nat) :
+    DeRhamCohomologyGroup M R (2 * n)
+\end{leancode}
+
+\begin{theorem}[Gauss--Bonnet as Chern--Weil]
+\label{thm:gauss-bonnet-cw}
+\index{Gauss--Bonnet theorem}
+For the tangent bundle of a compact manifold $M^{2n}$:
+$\int_M e(TM) = \chi(M)$.
+\end{theorem}
+
+\begin{leancode}
+axiom gaussBonnet (Omega : M -> R) (n : Nat) :
+    (*\ensuremath{\exists}*) (chi_val : Int), eulerCharacteristic M R = chi_val
+\end{leancode}
+
+%% ====================================================================
+\section{Chern--Simons Theory and Bott Periodicity}
+\label{sec:chern-simons-bott}
+\index{Chern--Simons form}\index{Bott periodicity}
+
+\subsection{Chern--Simons Forms}
+
+The Chern--Simons form is a secondary characteristic class: it depends on
+the connection (not just the bundle) and satisfies the transgression formula
+$d(\mathrm{CS}) = P(\Omega)$.
+
+\begin{leancode}
+noncomputable axiom chernSimonsForm
+    (P : InvariantPolynomial R g)
+    (omega : M -> R) (Omega : M -> R) : M -> R
+
+axiom chernSimons_transgression
+    (P : InvariantPolynomial R g)
+    (omega : M -> R) (Omega : M -> R)
+    (k : Nat) (sigma : M -> R) :
+    integrationPairing (2 * k + 1)
+      (chernSimonsForm P omega Omega) sigma =
+    integrationPairing (2 * k + 2)
+      (chernWeilForm P Omega) sigma
+\end{leancode}
+
+On a 3-manifold, the Chern--Simons functional
+$\mathrm{CS}(A) = \int_M \Tr(A \wedge dA + \tfrac{2}{3} A \wedge A \wedge A)$
+is a topological invariant modulo integers.  Witten (1988) used it as the
+action for a TQFT producing the Jones polynomial.
+
+\subsection{Bott Periodicity}
+
+Bott periodicity describes the periodic structure of the homotopy groups of
+the stable unitary and orthogonal groups.
+
+\begin{theorem}[Complex Bott Periodicity]
+\label{thm:bott-complex}
+\index{Bott periodicity!complex}
+There exists an isomorphism $\beta : H^k(BU; R) \xrightarrow{\sim} H^{k+2}(BU; R)$.
+\end{theorem}
+
+\begin{leancode}
+axiom bott_periodicity_complex (R : Type u) [CommutativeRing R]
+    (BU_space : Type u) [TopologicalSpace BU_space] (k : Nat) :
+    (*\ensuremath{\exists}*) (beta : DeRhamCohomologyGroup BU_space R k (*\ensuremath{\rightarrow}*)
+              DeRhamCohomologyGroup BU_space R (k + 2))
+      (beta_inv : DeRhamCohomologyGroup BU_space R (k + 2) (*\ensuremath{\rightarrow}*)
+                  DeRhamCohomologyGroup BU_space R k),
+      ((*\ensuremath{\forall}*) x, beta_inv (beta x) = x) (*\ensuremath{\land}*)
+      ((*\ensuremath{\forall}*) y, beta (beta_inv y) = y)
+\end{leancode}
+
+\begin{theorem}[Real Bott Periodicity]
+\label{thm:bott-real}
+\index{Bott periodicity!real}
+There exists an isomorphism $\beta : H^k(BO; R) \xrightarrow{\sim} H^{k+8}(BO; R)$.
+\end{theorem}
+
+\begin{leancode}
+axiom bott_periodicity_real (R : Type u) [CommutativeRing R]
+    (BO_space : Type u) [TopologicalSpace BO_space] (k : Nat) :
+    (*\ensuremath{\exists}*) (beta : DeRhamCohomologyGroup BO_space R k (*\ensuremath{\rightarrow}*)
+              DeRhamCohomologyGroup BO_space R (k + 8))
+      (beta_inv : ...),
+      ((*\ensuremath{\forall}*) x, beta_inv (beta x) = x) (*\ensuremath{\land}*)
+      ((*\ensuremath{\forall}*) y, beta (beta_inv y) = y)
+\end{leancode}
+
+The period-8 in the real case reflects the 8-fold periodicity of Clifford
+algebras: $\mathrm{Cl}(n+8) \cong \mathrm{Cl}(n) \otimes M_{16}(\mathbb{R})$.
+
+\subsection{The Splitting Principle}
+
+The splitting principle reduces all computations with characteristic classes
+to the abelian (line bundle) case:
+
+\begin{leancode}
+axiom splitting_principle (Omega : M -> R) (n : Nat) :
+    (*\ensuremath{\exists}*) (Y : Type u) (_ : TopologicalSpace Y)
+      (pullback : (*\ensuremath{\forall}*) (k : Nat),
+        DeRhamCohomologyGroup M R k (*\ensuremath{\rightarrow}*)
+          DeRhamCohomologyGroup Y R k),
+      ((*\ensuremath{\forall}*) (k : Nat) (a b : DeRhamCohomologyGroup M R k),
+        pullback k a = pullback k b (*\ensuremath{\rightarrow}*) a = b)
+\end{leancode}
+
+The splitting principle states: for every vector bundle $E$ over $X$,
+there exists a flag bundle $f : Y \to X$ such that $f^*$ is injective
+on cohomology and $f^*E$ splits as a direct sum of line bundles.  The
+Chern classes of $E$ are then the elementary symmetric polynomials in
+the first Chern classes of the line summands.
+
+%% ====================================================================
+\subsection*{Historical Remarks}
+\index{Chern--Weil theory!history}
+
+Chern's intrinsic proof of the Gauss--Bonnet formula (1944) was the first
+application of what became Chern--Weil theory.  Chern's 1946 paper on
+characteristic classes of Hermitian manifolds defined the Chern classes
+and established the Chern--Weil homomorphism.  Weil's unpublished letters
+to Cartan (1949) provided the general framework of invariant polynomials.
+
+Bott's periodicity theorem (1956), proved via Morse theory on loop spaces
+of Lie groups, is perhaps the deepest single result in algebraic topology.
+Its consequences include the Atiyah--Singer index theorem, the classification
+of division algebras, and Adams' solution of the vector fields on spheres
+problem.
+
+The Chern--Simons secondary invariants (1974) opened a new chapter in
+geometry and physics.  Witten's 1988 TQFT, with the Chern--Simons functional
+as its action, connects the Jones polynomial of knots to quantum field
+theory --- a connection that remains one of the most striking examples of
+the unity of mathematics and physics.
+
+Donaldson (1983) used gauge theory --- specifically, the moduli space of
+anti-self-dual connections on 4-manifolds --- to prove that certain
+topological 4-manifolds admit no smooth structure, and Atiyah--Bott (1983)
+computed the cohomology of moduli spaces of flat connections on Riemann
+surfaces using the Yang--Mills functional as a Morse function.  Both
+results are applications of the Chern--Weil perspective: topology is
+encoded in curvature.

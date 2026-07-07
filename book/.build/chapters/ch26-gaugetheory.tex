@@ -1,0 +1,493 @@
+% ch26-gaugetheory.tex — Yang-Mills Gauge Theory
+% Part V: Advanced Topics
+
+\chapter{Yang-Mills Gauge Theory}
+\label{ch:gaugetheory}
+
+\index{Yang-Mills theory}
+\index{gauge theory}
+\index{gauge field}
+
+\begin{quote}
+\itshape
+``Einstein's general relativity, in a profound and not always appreciated way,
+was the origin and the inspiration of gauge theory.'' --- C.N.\ Yang (1983)
+\end{quote}
+
+\noindent
+The gauge principle---that physics should be invariant under local symmetry
+transformations---is the organizing principle of modern theoretical physics.
+Electromagnetism, the weak and strong nuclear forces, and general relativity
+itself can all be understood as gauge theories.  In this chapter we formalize
+the mathematical framework of Yang-Mills gauge theory: the gauge potential
+(a connection on a principal bundle), the field strength (its curvature), the
+Yang-Mills action functional, and the equations of motion.  The abelian case
+$G = U(1)$ recovers Maxwell's electromagnetism; the non-abelian case captures
+the gauge theories of the Standard Model.
+
+The formalization is contained in two source files:
+\leanfile{GaugeTheory/YangMills} and \leanfile{GaugeTheory/CovariantDerivative},
+which together import the fibre bundle and Lie algebra infrastructure developed
+in Parts~I and~II.
+
+%% ============================================================
+\section{Gauge Fields and the Yang-Mills Data}
+\label{sec:ym-data}
+\index{Yang-Mills data}
+\index{Killing form}
+\index{gauge potential}
+
+A Yang-Mills theory is specified by a compact Lie group $G$ (the gauge group),
+its Lie algebra $\mathfrak{g}$, a scalar ring $R$, and a base manifold $M$.
+The central algebraic datum is the \emph{Killing form} $K : \mathfrak{g}
+\times \mathfrak{g} \to R$, the Ad-invariant bilinear form that enters the
+action functional.
+
+\begin{definition}[Yang-Mills Data]
+\label{def:ym-data}
+\index{Killing form!Ad-invariance}
+A \emph{Yang-Mills datum} consists of a tuple $(R, M, G, \mathfrak{g}, K)$
+where $K$ is a symmetric, bilinear, Ad-invariant form on $\mathfrak{g}$:
+\begin{enumerate}[label=(\roman*)]
+  \item $K(x, y) = K(y, x)$ \quad (symmetry),
+  \item $K(x + y, z) = K(x, z) + K(y, z)$ \quad (additivity),
+  \item $K(rx, y) = r\, K(x, y)$ \quad ($R$-linearity),
+  \item $K([x,y], z) = K(x, [y,z])$ \quad (Ad-invariance).
+\end{enumerate}
+\end{definition}
+
+\leanref{GaugeTheory/YangMills}{139}
+
+\begin{leancode}
+structure YangMillsData (R : Type u) (M : Type u)
+    (G : Type u) (g : Type u)
+    [TopologicalSpace M] [Group G]
+    [CommutativeRing R] [LieAlgebra R g] where
+  killing : g -> g -> R
+  killing_symm : forall (x y : g),
+    killing x y = killing y x
+  killing_add_left : forall (x y z : g),
+    killing (Module.add (R := R) x y) z =
+    Semiring.add (killing x z) (killing y z)
+  killing_smul_left : forall (r : R) (x y : g),
+    killing (Module.smul r x) y =
+    Semiring.mul r (killing x y)
+  killing_invariant : forall (x y z : g),
+    killing (LieAlgebra.bracket (R := R) x y) z =
+    killing x (LieAlgebra.bracket (R := R) y z)
+\end{leancode}
+
+The Ad-invariance condition $K([x,y], z) = K(x, [y,z])$ is the infinitesimal
+form of gauge invariance: it ensures that the trace form
+$\Tr(g^{-1}Fg \cdot g^{-1}{*}Fg) = \Tr(F \wedge {*}F)$ is unchanged by
+conjugation.
+
+From the axioms, one derives bilinearity in the second argument by symmetry.
+These are genuine proofs in the formalization, not axioms.
+
+\begin{leancode}
+theorem killing_add_right (ym : YangMillsData R M G g)
+    (x y z : g) :
+    ym.killing x (Module.add (R := R) y z) =
+    Semiring.add (ym.killing x y) (ym.killing x z) := by
+  rw [ym.killing_symm x (Module.add (R := R) y z),
+      ym.killing_add_left,
+      ym.killing_symm y x, ym.killing_symm z x]
+\end{leancode}
+
+\leanref{GaugeTheory/YangMills}{165}
+
+The Wu-Yang dictionary (1975) establishes the precise correspondence between
+the physicist's and mathematician's terminology:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Physics} & \textbf{Mathematics} \\
+\midrule
+Gauge potential $A_\mu$ & Connection 1-form $\omega$ \\
+Field strength $F_{\mu\nu}$ & Curvature 2-form $\Omega$ \\
+Gauge transformation & Bundle automorphism \\
+Phase factor $\oint A$ & Parallel transport / holonomy \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\index{Wu-Yang dictionary}
+
+%% ============================================================
+\section{The Yang-Mills Action and Gauge Invariance}
+\label{sec:ym-action}
+\index{Yang-Mills action}
+\index{gauge invariance}
+
+The Yang-Mills action is the functional $S[A] = \int \Tr(F \wedge {*}F)$,
+where $F$ is the field strength and ${*}$ denotes the Hodge dual.  This
+functional is non-negative (for compact gauge groups with negative-definite
+Killing form) and gauge-invariant.
+
+\begin{definition}[Yang-Mills Action]
+\label{def:ym-action}
+A \emph{Yang-Mills action} packages a Yang-Mills datum together with an action
+functional $S : \mathrm{FieldStrength} \to R$ that is non-negative.
+\end{definition}
+
+\begin{leancode}
+structure YangMillsAction (R : Type u) (M : Type u)
+    (G : Type u) (g : Type u)
+    [TopologicalSpace M] [Group G]
+    [CommutativeRing R] [LieAlgebra R g] where
+  ymData : YangMillsData R M G g
+  action : FieldStrength R M g -> R
+  action_nonneg : forall (F : FieldStrength R M g),
+    exists (bound : R),
+    action F = Semiring.add bound bound
+    \/  action F = Semiring.zero
+\end{leancode}
+
+\leanref{GaugeTheory/YangMills}{211}
+
+\begin{theorem}[Gauge Invariance of the Action]
+\label{thm:ym-gauge-inv}
+\index{gauge invariance!of Yang-Mills action}
+For any gauge transformation $g \in G$ with adjoint representation
+$\Ad(g) : \mathfrak{g} \to \mathfrak{g}$, the Yang-Mills action satisfies
+$S[F^g] = S[F]$, where $F^g(b) = \Ad(g)(F(b))$.
+\end{theorem}
+
+This is axiomatized in the formalization as it requires the full integration
+theory:
+
+\begin{leancode}
+axiom yangMillsAction_gauge_invariant
+    (S : YangMillsAction R M G g)
+    (F : FieldStrength R M g)
+    (Ad : G -> g -> g) (g_ : G) :
+    S.action { strength := fun b =>
+      Ad g_ (F.strength b) } = S.action F
+\end{leancode}
+
+\leanref{GaugeTheory/YangMills}{228}
+
+%% ============================================================
+\section{Abelian and Non-Abelian Gauge Fields}
+\label{sec:gauge-fields}
+\index{abelian gauge theory}
+\index{electromagnetism!as gauge theory}
+\index{non-abelian gauge theory}
+
+\subsection{Electromagnetism as $U(1)$ gauge theory}
+
+The simplest gauge theory is electromagnetism: the gauge group is $G = U(1)$,
+the Lie algebra is $\mathfrak{g} = \mathbb{R}$ (or $i\mathbb{R}$), and the
+Lie bracket is trivial.  The gauge potential is the electromagnetic 4-potential
+$A_\mu$, and the field strength is $F_{\mu\nu} = \partial_\mu A_\nu -
+\partial_\nu A_\mu$ with no quadratic term (since $[A, A] = 0$).
+
+\begin{sidebyside}
+\begin{mathbox}
+An abelian gauge field consists of a potential
+$A : M \to R$ and a field strength $F = \dform A$.
+A gauge transformation acts as $A \mapsto A + \dform\lambda$,
+leaving $F$ invariant since $\dform^2 = 0$.
+\end{mathbox}
+\end{sidebyside}
+\sidegap
+\begin{sidebyside}
+\begin{leanbox}
+\begin{leancode}
+structure AbelianGauge (M : Type u)
+    (R : Type u)
+    [TopologicalSpace M]
+    [CommutativeRing R] where
+  potential : M -> R
+  fieldStrength : M -> R
+\end{leancode}
+\end{leanbox}
+\end{sidebyside}
+
+\leanref{GaugeTheory/YangMills}{245}
+
+Gauge equivalence is defined by the existence of a gauge parameter
+$\lambda$ whose exterior derivative relates the two potentials:
+
+\begin{leancode}
+def AbelianGaugeEquiv (M : Type u) (R : Type u)
+    [TopologicalSpace M] [CommutativeRing R]
+    (A1 A2 : AbelianGauge M R) : Prop :=
+  exists (gt : AbelianGaugeTransform M R),
+    forall (x : M), A1.potential x =
+      Semiring.add (A2.potential x) (gt.dparam x)
+\end{leancode}
+
+\leanref{GaugeTheory/YangMills}{268}
+
+Gauge equivalence is reflexive ($A \sim A$ via $\lambda = 0$), and this is a
+genuine proof:
+
+\begin{leancode}
+theorem AbelianGaugeEquiv.refl (M : Type u) (R : Type u)
+    [TopologicalSpace M] [CommutativeRing R]
+    (A : AbelianGauge M R) :
+    AbelianGaugeEquiv M R A A :=
+  { fst := { param := fun _ => Semiring.zero,
+              dparam := fun _ => Semiring.zero },
+    snd := fun x => by rw [Semiring.add_zero] }
+\end{leancode}
+
+\subsection{Non-abelian gauge fields}
+
+For a non-abelian gauge group, the field strength acquires a quadratic term:
+$F = \dform A + [A, A]$.  The Bianchi identity $D_A F = \dform F + [A, F] = 0$
+is a consequence of $\dform^2 = 0$ and is expressed pointwise as an algebraic
+constraint.
+
+\begin{leancode}
+structure NonAbelianGauge (R : Type u) (M : Type u)
+    (g : Type u)
+    [TopologicalSpace M] [CommutativeRing R]
+    [LieAlgebra R g] where
+  potential : M -> g
+  fieldStrength : M -> g
+  abstract_bianchi : forall (x : M),
+    Module.add (R := R)
+      (fieldStrength x)
+      (LieAlgebra.bracket (R := R)
+        (potential x) (fieldStrength x)) =
+    Module.zero (R := R) (M := g)
+\end{leancode}
+
+\leanref{GaugeTheory/YangMills}{300}
+
+%% ============================================================
+\section{Covariant Derivative, Instantons, and the Yang-Mills Equations}
+\label{sec:ym-eom}
+\index{gauge covariant derivative}
+\index{instanton}
+\index{Yang-Mills equations}
+
+\subsection{The gauge covariant derivative}
+
+The covariant derivative $D_A = \dform + A$ acts on Lie-algebra-valued fields.
+It is the Yang-Mills analogue of the Levi-Civita covariant derivative
+from Riemannian geometry: just as $\nabla_X Y$ is $\mathscr{F}(M)$-linear in
+$X$ and satisfies the Leibniz rule, $D_A$ is linear in the field argument
+and transforms correctly under gauge transformations.
+
+\begin{leancode}
+structure GaugeCovariantDerivative (R : Type u)
+    (B : Type u) (G : Type u) (g_ : Type u)
+    [CommutativeRing R] [TopologicalSpace B]
+    [Group G] [LieAlgebra R g_] where
+  potential : GaugePotential R B g_
+  D_A : B -> g_ -> g_
+  D_A_add : forall (b : B) (X Y : g_),
+    D_A b (Module.add (R := R) X Y) =
+    Module.add (R := R) (D_A b X) (D_A b Y)
+  D_A_smul : forall (b : B) (r : R) (X : g_),
+    D_A b (Module.smul r X) =
+    Module.smul r (D_A b X)
+\end{leancode}
+
+\leanref{GaugeTheory/CovariantDerivative}{102}
+
+Under a gauge transformation $g : B \to G$, the connection transforms as
+$A \mapsto g^{-1}Ag + g^{-1}\dform g$, and the field strength transforms
+covariantly: $F \mapsto g^{-1}Fg = \Ad(g^{-1})(F)$.
+
+\begin{leancode}
+structure GaugeTransformation (B : Type u) (G : Type u)
+    [TopologicalSpace B] [Group G] where
+  gauge : B -> G
+  gaugeInv : B -> G
+  right_inv : forall (b : B),
+    Semigroup.mul (gauge b) (gaugeInv b) = Monoid.one
+  left_inv : forall (b : B),
+    Semigroup.mul (gaugeInv b) (gauge b) = Monoid.one
+\end{leancode}
+
+\leanref{GaugeTheory/CovariantDerivative}{125}
+
+\subsection{The Yang-Mills equations of motion}
+
+The full Yang-Mills field equations in vacuo consist of the Bianchi identity
+$D_A F = 0$ (automatic from $\dform^2 = 0$) and the equation of motion
+$D_A {*}F = 0$ (from $\delta S / \delta A = 0$):
+
+\begin{leancode}
+structure YangMillsSolution (R : Type u) (B : Type u)
+    (G : Type u) (g_ : Type u)
+    [CommutativeRing R] [TopologicalSpace B]
+    [Group G] [LieAlgebra R g_] where
+  cov : GaugeCovariantDerivative R B G g_
+  F : FieldStrength R B g_
+  starF : B -> g_
+  bianchi : forall (b : B),
+    cov.D_A b (F.strength b) =
+    Module.zero (R := R) (M := g_)
+  eom : forall (b : B),
+    cov.D_A b (starF b) =
+    Module.zero (R := R) (M := g_)
+\end{leancode}
+
+\leanref{GaugeTheory/CovariantDerivative}{201}
+
+\subsection{Instantons and the self-duality decomposition}
+
+On a 4-manifold, every 2-form decomposes into self-dual and anti-self-dual
+parts: $F = F^+ + F^-$.  An \emph{instanton} is a connection whose field
+strength is (anti-)self-dual: $F = \pm{*}F$.  The BPST instanton on $S^4$
+(1975) is the first non-trivial solution, with topological charge $k = 1$
+and action $S = 8\pi^2$.
+
+\begin{leancode}
+structure InstantonCondition (R : Type u) (B : Type u)
+    (g_ : Type u)
+    [CommutativeRing R] [TopologicalSpace B]
+    [LieAlgebra R g_] where
+  F : FieldStrength R B g_
+  hodgeStar : FieldStrength R B g_
+  duality :
+    (forall (b : B), F.strength b =
+      hodgeStar.strength b) \/
+    (forall (b : B), F.strength b =
+      Module.neg (R := R) (hodgeStar.strength b))
+\end{leancode}
+
+\leanref{GaugeTheory/CovariantDerivative}{258}
+
+\begin{theorem}[Instantons Satisfy the Yang-Mills Equations]
+\label{thm:instanton-ym}
+\index{instanton!satisfies Yang-Mills}
+If $F = \pm{*}F$ and $D_A F = 0$ (Bianchi identity), then
+$D_A({*}F) = \pm D_A(F) = 0$.  Instantons are automatic solutions.
+\end{theorem}
+
+This is axiomatized as \ilean{instanton_satisfies_ym} in
+\leanfile{GaugeTheory/CovariantDerivative} (line~282).
+
+%% ============================================================
+\section{Topological Charge and the Bogomolny Bound}
+\label{sec:topological-charge}
+\index{topological charge}
+\index{Bogomolny bound}
+\index{instanton number}
+\index{second Chern number}
+
+The \emph{topological charge} (instanton number, second Chern number)
+$k = \frac{1}{8\pi^2}\int \Tr(F \wedge F) \in \mathbb{Z}$
+classifies principal $SU(2)$-bundles over $S^4$.
+
+\begin{leancode}
+structure TopologicalCharge (R : Type u) (M : Type u)
+    (G : Type u) (g : Type u)
+    [TopologicalSpace M] [Group G]
+    [CommutativeRing R] [LieAlgebra R g] where
+  ymData : YangMillsData R M G g
+  charge : FieldStrength R M g -> R
+  charge_gauge_invariant :
+    forall (F : FieldStrength R M g)
+      (Ad : G -> g -> g) (g_ : G),
+    charge { strength := fun b =>
+      Ad g_ (F.strength b) } = charge F
+\end{leancode}
+
+\leanref{GaugeTheory/YangMills}{361}
+
+The Bogomolny bound relates the action to the topological charge:
+
+\begin{theorem}[Bogomolny Bound]
+\label{thm:bogomolny}
+$S[A] \geq |k(F)|$.  The bound is saturated precisely by instantons
+(self-dual or anti-self-dual connections).
+\end{theorem}
+
+\begin{leancode}
+axiom bogomolny_bound
+    (S : YangMillsAction R M G g)
+    (tc : TopologicalCharge R M G g)
+    (F : FieldStrength R M g) :
+    OrderedField.le (tc.charge F) (S.action F)
+\end{leancode}
+
+\leanref{GaugeTheory/YangMills}{386}
+
+The self-dual/anti-self-dual decomposition $F = F^+ + F^-$ yields
+$S[A] = \|F^+\|^2 + \|F^-\|^2$ and $k = \|F^+\|^2 - \|F^-\|^2$,
+so $S \geq |k|$ with equality if and only if $F^- = 0$ (self-dual,
+$k > 0$) or $F^+ = 0$ (anti-self-dual, $k < 0$).
+
+%% ============================================================
+\section{Analytical Foundations: Uhlenbeck's Theorems}
+\label{sec:uhlenbeck}
+\index{Uhlenbeck compactness}
+\index{removable singularity}
+\index{Uhlenbeck-Yau theorem}
+\index{Hermitian-Einstein connection}
+
+The analytical backbone of modern gauge theory rests on Karen Uhlenbeck's
+foundational 1982 papers, which are axiomatized in the formalization.
+
+\begin{axiomenv}[Uhlenbeck Compactness]
+\label{ax:uhlenbeck-compact}
+If a connection has uniformly bounded curvature (measured via the Killing
+form), then there exists a gauge transformation taking it to Coulomb gauge.
+\end{axiomenv}
+
+\begin{leancode}
+axiom uhlenbeck_compactness
+    (A : GaugePotential R B g_)
+    (F : FieldStrength R B g_)
+    (isCoulomb : GaugePotential R B g_ -> Prop)
+    (K : g_ -> g_ -> R)
+    (bounded : exists (C : R), forall (b : B),
+      K (F.strength b) (F.strength b) = C) :
+    exists (_ : GaugeTransformation B G)
+      (A' : GaugePotential R B g_), isCoulomb A'
+\end{leancode}
+
+\leanref{GaugeTheory/CovariantDerivative}{318}
+
+\begin{axiomenv}[Uhlenbeck Removable Singularities]
+\label{ax:uhlenbeck-removable}
+A Yang-Mills connection on a punctured 4-ball with finite action extends
+smoothly across the puncture (after a gauge transformation).
+\end{axiomenv}
+
+\leanref{GaugeTheory/CovariantDerivative}{353}
+
+The Atiyah-Hitchin-Singer computation of the instanton moduli space
+dimension is also axiomatized:
+
+\begin{theorem}[Instanton Moduli Space Dimension]
+\label{thm:instanton-moduli}
+\index{instanton!moduli space dimension}
+For $SU(2)$ instantons of charge $k$ on a compact oriented 4-manifold with
+$b^+ = \dim H^+$, the expected dimension of the moduli space is
+$\dim \mathcal{M}_k = 8k - 3(1 + b^+)$.
+\end{theorem}
+
+\begin{leancode}
+axiom instanton_moduli_dimension
+    (k : Nat) (b_plus : Nat)
+    : exists (dim : Int),
+      dim = 8 * k - 3 * (1 + b_plus)
+\end{leancode}
+
+\leanref{GaugeTheory/CovariantDerivative}{452}
+
+\bigskip
+\noindent\textbf{Historical remarks.}\index{Yang, C.N.}\index{Mills, R.L.}
+\index{Uhlenbeck, Karen}\index{Donaldson, S.K.}
+Yang and Mills introduced non-abelian gauge theory in 1954 to extend the
+gauge invariance of electromagnetism to isotopic spin conservation.  The
+deep mathematical structure of these theories was revealed by the work of
+Atiyah, Hitchin, and Singer (1978) on self-duality, Uhlenbeck (1982) on
+analytical foundations, and Donaldson (1983) who used the instanton moduli
+space to prove stunning results about smooth 4-manifold topology.  The
+Seiberg-Witten revolution of 1994 showed that the same invariants could
+be computed from simpler equations, transforming both physics and
+mathematics.  The connection between gauge theory and the fibre bundle
+formalism of Part~II is made precise by the Wu-Yang dictionary and the
+axiom \ilean{covariant_derivative_from_connection}, which constructs a
+gauge covariant derivative from a principal bundle connection.

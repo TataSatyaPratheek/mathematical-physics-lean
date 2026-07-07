@@ -1,0 +1,329 @@
+% appB-notation.tex — Notation Guide
+% Appendix B of Mathematical Physics in Lean 4
+
+\chapter{Notation Guide}
+\label{app:notation}
+
+\begin{quote}
+\itshape
+``A good notation has a subtlety and suggestiveness which at times make
+it almost seem like a live teacher.'' --- Bertrand Russell
+\end{quote}
+
+\noindent
+This appendix provides a comprehensive concordance between standard
+mathematical notation, the corresponding Lean~4 identifier in our
+formalization, and the source file in which it is defined. It is
+organized by mathematical area and is intended as a quick reference
+for readers moving between the mathematical text and the formal code.
+
+Throughout this guide, the \textbf{Source file} column gives the path
+relative to \texttt{MathPhysics/}, so that e.g.\
+\texttt{Algebra/Group} refers to \texttt{MathPhysics/Algebra/Group.lean}.
+
+
+%% =====================================================================
+\section{Algebra}
+\label{sec:notation-algebra}
+
+\begin{longtable}{>{\raggedright}p{3.2cm} >{\ttfamily\small}p{4.8cm} >{\ttfamily\small}p{4.5cm}}
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+\multicolumn{3}{l}{\textit{Groups and Monoids}} \\
+\midrule
+$(G, \cdot)$ semigroup & Semigroup & Algebra/Group \\
+$(G, \cdot, e)$ monoid & Monoid & Algebra/Group \\
+$(G, \cdot, e, {}^{-1})$ group & Group & Algebra/Group \\
+Abelian group & AbelianGroup & Algebra/Group \\
+$|G|$ (group order) & groupOrder & Algebra/Group \\
+$g^n$ (power) & groupPow & Algebra/Group \\
+Homomorphism $\varphi : G \to H$ & GroupHomomorphism & Algebra/Group \\
+Subgroup $H \leq G$ & Subgroup & Algebra/Group \\
+$G/N$ quotient group & QuotientGroup & Algebra/Group \\
+\addlinespace
+
+\multicolumn{3}{l}{\textit{Rings and Fields}} \\
+\midrule
+$(R, +, \cdot, 0, 1)$ ring & Ring & Algebra/Ring \\
+Commutative ring & CommutativeRing & Algebra/Ring \\
+Integral domain & IntegralDomain & Algebra/Ring \\
+Field & Field & Algebra/Ring \\
+Ordered field & OrderedField & Algebra/OrderedField \\
+$a + b$ & Semiring.add a b & Algebra/Ring \\
+$a \cdot b$ & Semiring.mul a b & Algebra/Ring \\
+$-a$ & Ring.neg a & Algebra/Ring \\
+$a^{-1}$ & Field.inv a & Algebra/Ring \\
+\addlinespace
+
+\multicolumn{3}{l}{\textit{Modules and Linear Algebra}} \\
+\midrule
+$R$-module $M$ & Module R M & Algebra/Module \\
+$r \cdot v$ (scalar mult.) & Module.smul r v & Algebra/Module \\
+Linear map $f : V \to W$ & LinearMap R V W & Algebra/Module \\
+$F^n$ (finite vec.\ space) & FinVec n F & Algebra/FinVec \\
+$Q(v)$ quadratic form & QuadraticForm & Algebra/QuadraticForm \\
+$B(v,w)$ bilinear form & BilinearForm & Algebra/QuadraticForm \\
+$\sum_i f(i)$ & finSum f & Algebra/FinVec \\
+\addlinespace
+
+\multicolumn{3}{l}{\textit{Lie Algebras and Groups}} \\
+\midrule
+$\mathfrak{g}$ Lie algebra & LieAlgebra & Algebra/LieAlgebra \\
+$[X,Y]$ Lie bracket & lieBracket & Algebra/LieAlgebra \\
+$\ad_X$ & adjointRep & Algebra/LieAlgebra \\
+Lie group $G$ & LieGroup & Algebra/LieGroup \\
+$\exp : \mathfrak{g} \to G$ & lieExp & Algebra/LieGroup \\
+Representation $\rho : G \to \mathrm{GL}(V)$ & GroupRepresentation & Algebra/Representation \\
+\addlinespace
+
+\multicolumn{3}{l}{\textit{Clifford and Super Algebras}} \\
+\midrule
+$\mathrm{Cl}(V,Q)$ & CliffordAlgebra & Algebra/CliffordAlgebra \\
+$v \cdot w + w \cdot v = -2Q(v,w)$ & clifford\_relation & Algebra/CliffordAlgebra \\
+$\mathbb{Z}_2$-graded algebra & SuperAlgebra & Algebra/SuperAlgebra \\
+Supercommutator $[a,b\}$ & supercommutator & Algebra/SuperAlgebra \\
+
+\end{longtable}
+
+
+%% =====================================================================
+\section{Topology and Manifolds}
+\label{sec:notation-topology}
+
+\begin{longtable}{>{\raggedright}p{3.2cm} >{\ttfamily\small}p{4.8cm} >{\ttfamily\small}p{4.5cm}}
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+$(X, \tau)$ top.\ space & TopologicalSpace & Topology/Basic \\
+Open set & IsOpen & Topology/Basic \\
+Continuous map & Continuous & Topology/Basic \\
+Compact space & IsCompact & Topology/Basic \\
+Connected space & IsConnected & Topology/Basic \\
+Hausdorff & Hausdorff & Topology/Basic \\
+\addlinespace
+
+\multicolumn{3}{l}{\textit{Smooth Manifolds}} \\
+\midrule
+Chart $(U, \varphi)$ & Chart & SmoothManifolds/Chart \\
+Atlas & Atlas & SmoothManifolds/Chart \\
+Smooth manifold $\mathcal{M}$ & SmoothManifold & SmoothManifolds/Chart \\
+$T_p\mathcal{M}$ & TangentSpace & SmoothManifolds/TangentSpace \\
+Derivation at $p$ & Derivation & SmoothManifolds/TangentSpace \\
+Riemannian metric & RiemannianMetric & SmoothManifolds/GeometricStructures \\
+Symplectic form & SymplecticForm & SmoothManifolds/GeometricStructures \\
+\addlinespace
+
+\multicolumn{3}{l}{\textit{Differential Forms}} \\
+\midrule
+$\Omega^k(\mathcal{M})$ & DifferentialForm & DifferentialForms \\
+$\dform$ exterior derivative & exteriorDerivative & DifferentialForms \\
+$\alpha \wedge \beta$ & wedgeProduct & DifferentialForms \\
+$\hodge$ Hodge star & hodgeStar & DifferentialForms \\
+$\dform^2 = 0$ & d\_squared\_zero & DifferentialForms \\
+
+\end{longtable}
+
+
+%% =====================================================================
+\section{Fibre Bundles and Gauge Theory}
+\label{sec:notation-bundles}
+
+\begin{longtable}{>{\raggedright}p{3.2cm} >{\ttfamily\small}p{4.8cm} >{\ttfamily\small}p{4.5cm}}
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+$(E, \pi, B, F)$ & FibreBundle & FibreBundles/Basic \\
+Section $s : B \to E$ & Section & FibreBundles/Basic \\
+Principal $G$-bundle & PrincipalBundle & FibreBundles/Principal \\
+Connection $\omega$ & Connection & FibreBundles/Connection \\
+Curvature 2-form $\Omega$ & curvatureForm & FibreBundles/Connection \\
+Yang--Mills field $F_{\mu\nu}$ & fieldStrength & GaugeTheory/YangMills \\
+Yang--Mills action $S_{\mathrm{YM}}$ & yangMillsAction & GaugeTheory/YangMills \\
+Gauge covariant deriv.\ $D_\mu$ & gaugeCovariantDeriv & GaugeTheory/CovariantDerivative \\
+
+\end{longtable}
+
+
+%% =====================================================================
+\section{Algebraic Topology}
+\label{sec:notation-algtop}
+
+\begin{longtable}{>{\raggedright}p{3.2cm} >{\ttfamily\small}p{4.8cm} >{\ttfamily\small}p{4.5cm}}
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+$\pi_1(X, x_0)$ fund.\ group & FundamentalGroup & AlgebraicTopology/FundamentalGroup \\
+Path $\gamma : [0,1] \to X$ & Path & AlgebraicTopology/FundamentalGroup \\
+$C_n(X)$ chain group & ChainComplex & AlgebraicTopology/Homology \\
+$H_n(X)$ homology & Homology & AlgebraicTopology/Homology \\
+$H^n(X;R)$ cohomology & Cohomology & AlgebraicTopology/Cohomology \\
+$H^k_{\mathrm{dR}}(M)$ & deRhamCohomology & AlgebraicTopology/DeRhamTheorem \\
+de Rham theorem & deRhamIsomorphism & AlgebraicTopology/DeRhamTheorem \\
+Chern class $c_k(E)$ & chernClass & AlgebraicTopology/ChernWeil \\
+Chern--Weil hom. & chernWeilHomomorphism & AlgebraicTopology/ChernWeil \\
+
+\end{longtable}
+
+
+%% =====================================================================
+\section{Special Relativity}
+\label{sec:notation-sr}
+
+\begin{longtable}{>{\raggedright}p{3.2cm} >{\ttfamily\small}p{4.8cm} >{\ttfamily\small}p{4.5cm}}
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+\multicolumn{3}{l}{\textit{4-Dimensional}} \\
+\midrule
+$\mathbb{M}^4$ & Minkowski4 F & Relativity/Minkowski4 \\
+$\eta_{\mu\nu}$ & minkowskiMatrix & Relativity/Minkowski4 \\
+$\eta(v,w)$ & minkowskiInner & Relativity/Minkowski4 \\
+$\Lambda \in \mathrm{O}(1,3)$ & LorentzTransform & Relativity/Lorentz4 \\
+$\mathrm{O}(1,3)$ & LorentzGroup & Relativity/Lorentz4 \\
+Time dilation & timeDilation & Relativity/SpecialRelativity4 \\
+Length contraction & lengthContraction & Relativity/SpecialRelativity4 \\
+$E = mc^2$ & energy\_equals\_mc2 & Relativity/SpecialRelativity4 \\
+\addlinespace
+
+\multicolumn{3}{l}{\textit{$n$-Dimensional}} \\
+\midrule
+$\mathbb{M}^n$ & MinkowskiN n F & Relativity/MinkowskiN \\
+$\eta^{(n)}$ & minkowskiMatrixN & Relativity/MinkowskiN \\
+$\mathrm{O}(1,n{-}1)$ & LorentzGroupN & Relativity/LorentzN \\
+$\mathrm{SO}^+(1,n{-}1)$ & RestrictedLorentzN & Relativity/LorentzN \\
+$E = mc^2$ ($n$-dim) & energy\_equals\_mc2\_n & Relativity/SpecialRelativityN \\
+Poincar\'e group & PoincareGroupN & Relativity/Poincare \\
+Poincar\'e algebra & PoincareAlgebra & Relativity/PoincareAlgebra \\
+Lorentz classification & LorentzClassification & Relativity/LorentzClassification \\
+
+\end{longtable}
+
+
+%% =====================================================================
+\section{General Relativity}
+\label{sec:notation-gr}
+
+\begin{longtable}{>{\raggedright}p{3.2cm} >{\ttfamily\small}p{4.8cm} >{\ttfamily\small}p{4.5cm}}
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+\multicolumn{3}{l}{\textit{4-Dimensional}} \\
+\midrule
+$g_{\mu\nu}$ & PseudoRiemannianMetric & Relativity/PseudoRiemannian \\
+$\Gamma^\lambda_{\mu\nu}$ & christoffel & Relativity/LeviCivita \\
+$\nabla$ Levi-Civita & LeviCivitaConnection & Relativity/LeviCivita \\
+$R^\rho{}_{\sigma\mu\nu}$ & riemann & Relativity/Curvature \\
+$R_{\mu\nu}$ Ricci & ricciTensor & Relativity/Curvature \\
+$R$ scalar & ricciScalar & Relativity/Curvature \\
+$G_{\mu\nu}$ & einsteinTensor & Relativity/Einstein4 \\
+\addlinespace
+
+\multicolumn{3}{l}{\textit{$n$-Dimensional}} \\
+\midrule
+$g_{\mu\nu}$ ($n$-dim) & PseudoRiemannianMetricN & Relativity/PseudoRiemannianN \\
+$\Gamma^\lambda_{\mu\nu}$ ($n$-dim) & christoffelN & Relativity/CurvatureN \\
+$R^\rho{}_{\sigma\mu\nu}$ ($n$-dim) & riemannN & Relativity/CurvatureN \\
+$R_{\mu\nu}$ ($n$-dim) & ricciTensorN & Relativity/CurvatureN \\
+$R$ ($n$-dim) & ricciScalarN & Relativity/CurvatureN \\
+$G_{\mu\nu}$ ($n$-dim) & einsteinTensorN & Relativity/EinsteinN \\
+$C_{\mu\nu\rho\sigma}$ Weyl & weylTensorN & Relativity/EinsteinN \\
+$\nabla_\mu V^\nu$ & CovariantDerivativeN & Relativity/CurvatureN \\
+\addlinespace
+
+\multicolumn{3}{l}{\textit{Advanced General Relativity}} \\
+\midrule
+$\mathcal{L}_X$ Lie derivative & lieDerivative & Relativity/LieDerivative \\
+Killing equation & killing\_equation & Relativity/LieDerivative \\
+Geodesic $\gamma$ & Geodesic & Relativity/Geodesics \\
+Geodesic deviation & geodesicDeviation & Relativity/Geodesics \\
+$S_{\mathrm{EH}}$ & einsteinHilbertAction & Relativity/EinsteinHilbert \\
+Noether current $J^\mu$ & noetherCurrent & Relativity/Noether \\
+Frame bundle & FrameBundle & Relativity/FrameBundle \\
+Cartan structure eq. & cartanStructureEquation & Relativity/CartanFormulation \\
+Minkowski manifold & MinkowskiManifold & Relativity/MinkowskiManifold \\
+Spinor bundle & SpinorBundle & Relativity/SpinorBundle \\
+Conformal tensor & conformalTensor & Relativity/ConformalGeometry \\
+ADM decomposition & ADMData & Relativity/ADM \\
+Schwarzschild metric & schwarzschildMetric & Relativity/Schwarzschild \\
+FLRW metric & FLRWMetric & Relativity/Cosmology \\
+Causal structure & CausalStructure & Relativity/CausalStructure \\
+Singularity theorems & focusingTheorem & Relativity/SingularityTheorems \\
+Black hole thermo. & hawkingTemperature & Relativity/BlackHoleThermodynamics \\
+
+\end{longtable}
+
+
+%% =====================================================================
+\section{Category Theory and Foundations}
+\label{sec:notation-cat}
+
+\begin{longtable}{>{\raggedright}p{3.2cm} >{\ttfamily\small}p{4.8cm} >{\ttfamily\small}p{4.5cm}}
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mathematics} & \normalfont\textbf{Lean name} & \normalfont\textbf{Source file} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+Category $\mathcal{C}$ & Category & CategoryTheory/Basic \\
+Functor $F : \mathcal{C} \to \mathcal{D}$ & Functor & CategoryTheory/Basic \\
+Natural transformation & NaturalTransformation & CategoryTheory/Basic \\
+$\mathrm{Hilb}$ & HilbCategory & CategoryTheory/PhysicsCategories \\
+HoTT path type & HPath & HoTT/Basic \\
+Univalence & univalence & HoTT/Basic \\
+Simplicial complex & SimplicialComplex & TDA/SimplicialComplex \\
+
+\end{longtable}

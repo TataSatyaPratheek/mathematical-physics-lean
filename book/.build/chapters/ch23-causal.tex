@@ -1,0 +1,265 @@
+\chapter{Causal Structure}
+\label{ch:causal}
+
+\begin{quote}
+\textit{``It is not unreasonable to claim that one of the greatest achievements
+of human thought was the understanding of the causal structure of
+spacetime.''}
+\hfill --- Roger Penrose, \emph{The Road to Reality} (2004)
+\end{quote}
+
+\begin{quote}
+\textit{``Geometry is not true, it is advantageous.''}
+\hfill --- Henri Poincar\'{e}, \emph{Science and Hypothesis} (1902)
+\end{quote}
+
+\medskip\noindent
+The causal structure of a Lorentzian manifold---which events can influence
+which other events---is the qualitative backbone of spacetime physics.
+This chapter develops the causal hierarchy: timelike and causal curves,
+chronological and causal futures, trapped surfaces, Cauchy surfaces,
+and global hyperbolicity.  These are the foundational notions required for
+the singularity theorems of Chapter~\ref{ch:singularity}.
+\index{causal structure}
+
+%% ----------------------------------------------------------------
+\section{Causal Curves}
+\label{sec:causal-curves}
+%% ----------------------------------------------------------------
+
+\index{causal curve}
+\index{timelike curve}
+
+\begin{definition}[Causal and timelike curves]
+\label{def:causal-curves}
+A curve is \emph{causal} if its tangent vector is everywhere timelike or
+lightlike: $g(\gamma',\gamma') \leq 0$.  A curve is \emph{timelike} if
+$g(\gamma',\gamma') < 0$ everywhere.
+\end{definition}
+
+\begin{leancode}
+structure CausalCurve (M : Type u) (R : Type u) [OrderedField R]
+    (g : PseudoRiemannianMetric M R) extends Curve M R where
+  velocity : forall (t : R), Derivation M R (point t)
+  causal : forall (t : R),
+    OrderedField.le
+      (g.inner (point t) (velocity t) (velocity t))
+      Semiring.zero
+  nontrivial : forall (t : R),
+    Exists (fun (f : FunAlg M R) =>
+      (velocity t).toFun f <> Semiring.zero)
+
+structure TimelikeCurve (M : Type u) (R : Type u) [OrderedField R]
+    (g : PseudoRiemannianMetric M R) extends Curve M R where
+  velocity : forall (t : R), Derivation M R (point t)
+  timelike : forall (t : R),
+    OrderedField.lt
+      (g.inner (point t) (velocity t) (velocity t))
+      Semiring.zero
+\end{leancode}
+
+\leanref{CausalStructure}{69}
+
+%% ----------------------------------------------------------------
+\section{Chronological and Causal Futures}
+\label{sec:futures}
+%% ----------------------------------------------------------------
+
+\index{chronological future}
+\index{causal future}
+\index{chronological past}
+\index{causal past}
+
+\begin{definition}[Causal relations]
+\label{def:causal-relations}
+\begin{itemize}
+  \item $I^+(p)$ (chronological future): points reachable from $p$ by
+    future-directed timelike curves.
+  \item $J^+(p)$ (causal future): points reachable by future-directed
+    causal curves.
+  \item $I^-(p)$ and $J^-(p)$: past versions.
+\end{itemize}
+\end{definition}
+
+\begin{leancode}
+axiom ChronologicalFuture (g : PseudoRiemannianMetric M R)
+    (p : M) : M -> Prop
+axiom CausalFuture (g : PseudoRiemannianMetric M R)
+    (p : M) : M -> Prop
+axiom ChronologicalPast (g : PseudoRiemannianMetric M R)
+    (p : M) : M -> Prop
+axiom CausalPast (g : PseudoRiemannianMetric M R)
+    (p : M) : M -> Prop
+\end{leancode}
+
+Key properties of the causal structure:
+
+\begin{leancode}
+-- I+(p) is contained in J+(p)
+axiom causal_implies_chronological (g : PseudoRiemannianMetric M R)
+    (p q : M) (h : ChronologicalFuture g p q) :
+    CausalFuture g p q
+
+-- I+(p) is open (intermediate point exists)
+axiom chronological_future_open (g : PseudoRiemannianMetric M R)
+    (p q : M) (h : ChronologicalFuture g p q) :
+    Exists (fun (r : M) =>
+      ChronologicalFuture g p r /\ ChronologicalFuture g r q)
+
+-- Causal future is transitive
+axiom causal_future_trans (g : PseudoRiemannianMetric M R)
+    (p q r : M)
+    (hpq : CausalFuture g p q) (hqr : CausalFuture g q r) :
+    CausalFuture g p r
+
+-- Causal future is reflexive
+axiom causal_future_refl (g : PseudoRiemannianMetric M R)
+    (p : M) : CausalFuture g p p
+
+-- Push-up lemma: causal + timelike gives timelike
+axiom push_up_lemma (g : PseudoRiemannianMetric M R) (p q r : M)
+    (hpq : CausalFuture g p q)
+    (hqr : ChronologicalFuture g q r) :
+    ChronologicalFuture g p r
+\end{leancode}
+
+\leanref{CausalStructure}{94}
+
+%% ----------------------------------------------------------------
+\section{Trapped Surfaces}
+\label{sec:trapped-surfaces}
+%% ----------------------------------------------------------------
+
+\index{trapped surface}
+\index{Penrose, R.}
+
+Penrose's key insight was the concept of a \emph{trapped surface}: a
+compact spacelike 2-surface where both families of outgoing null geodesic
+normals are converging.
+
+\begin{leancode}
+structure TrappedSurface (M : Type u) (R : Type u) [OrderedField R]
+    (g : PseudoRiemannianMetric M R) where
+  embed : R -> R -> M
+  outward_expansion : R -> R -> R
+  inward_expansion : R -> R -> R
+  isTrapped : Prop
+  trapped_witness : isTrapped ->
+    forall (u v : R),
+      OrderedField.lt (outward_expansion u v) Semiring.zero /\
+      OrderedField.lt (inward_expansion u v) Semiring.zero
+\end{leancode}
+
+\leanref{CausalStructure}{162}
+
+A \emph{marginally trapped surface}\index{marginally trapped surface}
+has vanishing outward expansion (the apparent horizon):
+
+\begin{leancode}
+structure MarginallyTrappedSurface (M : Type u) (R : Type u)
+    [OrderedField R] (g : PseudoRiemannianMetric M R) where
+  embed : R -> R -> M
+  outward_expansion : R -> R -> R
+  inward_expansion : R -> R -> R
+  outward_vanishes : forall (u v : R),
+    outward_expansion u v = Semiring.zero
+  inward_nonpositive : forall (u v : R),
+    OrderedField.le (inward_expansion u v) Semiring.zero
+\end{leancode}
+
+\leanref{CausalStructure}{189}
+
+%% ----------------------------------------------------------------
+\section{Cauchy Surfaces and Global Hyperbolicity}
+\label{sec:cauchy-gh}
+%% ----------------------------------------------------------------
+
+\index{Cauchy surface}
+\index{global hyperbolicity}
+
+\begin{definition}[Cauchy surface]
+\label{def:cauchy-surface}
+A \emph{Cauchy surface} is a spacelike hypersurface that is intersected
+exactly once by every inextensible causal curve.
+\end{definition}
+
+\begin{leancode}
+structure CauchySurface (M : Type u) (R : Type u) [OrderedField R]
+    (g : PseudoRiemannianMetric M R) where
+  embed : R -> R -> R -> M
+  isSpacelike : forall (a b d : R)
+    (v : Derivation M R (embed a b d)),
+    OrderedField.le Semiring.zero
+      (g.inner (embed a b d) v v)
+  intersects : forall (c : CausalCurve M R g),
+    Exists (fun (t : R) => Exists (fun (a : R) =>
+      Exists (fun (b : R) => Exists (fun (d : R) =>
+        c.point t = embed a b d))))
+  unique : forall (c : CausalCurve M R g)
+    (t1 t2 : R) (a1 b1 d1 a2 b2 d2 : R),
+    c.point t1 = embed a1 b1 d1 ->
+    c.point t2 = embed a2 b2 d2 ->
+    c.point t1 = c.point t2
+\end{leancode}
+
+\leanref{CausalStructure}{222}
+
+\begin{definition}[Global hyperbolicity]
+\label{def:gh}
+A spacetime is \emph{globally hyperbolic} if it admits a Cauchy surface.
+\end{definition}
+
+\begin{leancode}
+structure GloballyHyperbolic (M : Type u) (R : Type u)
+    [OrderedField R] (g : PseudoRiemannianMetric M R) where
+  cauchy : CauchySurface M R g
+
+axiom globally_hyperbolic_causal
+    (gh : GloballyHyperbolic M R g) :
+    forall (p : M), Not (CausalFuture g p p)
+\end{leancode}
+
+\leanref{CausalStructure}{247}
+
+Global hyperbolicity implies causality (no closed causal curves) and
+guarantees well-posedness of the initial value problem for the Einstein
+equations.
+
+%% ----------------------------------------------------------------
+\section{Causal Diamonds}
+\label{sec:causal-diamonds}
+%% ----------------------------------------------------------------
+
+\index{causal diamond}
+
+The \emph{causal diamond} $J^+(p) \cap J^-(q)$ is compact in globally
+hyperbolic spacetimes:
+
+\begin{leancode}
+def CausalDiamond (g : PseudoRiemannianMetric M R)
+    (p q : M) (x : M) : Prop :=
+  CausalFuture g p x /\ CausalPast g q x
+
+axiom causal_diamond_compact
+    (gh : GloballyHyperbolic M R g) (p q : M) :
+    forall (S : (M -> Prop) -> Prop),
+      (forall (x : M), CausalDiamond g p q x ->
+        Exists (fun (s : M -> Prop) => S s /\ s x)) ->
+      Exists (fun (n : Nat) => Exists (fun (cover : Fin n -> (M -> Prop)) =>
+        (forall (i : Fin n), S (cover i)) /\
+        (forall (x : M), CausalDiamond g p q x ->
+          Exists (fun (i : Fin n) => cover i x))))
+\end{leancode}
+
+\leanref{CausalStructure}{291}
+
+\begin{remark}[Historical note]
+\index{Hawking, S.W.}
+\index{Ellis, G.F.R.}
+\index{Malament, D.}
+The definitive treatment of causal structure is Hawking and Ellis,
+\emph{The Large Scale Structure of Space-Time} (1973).  Malament (1977)
+showed that the causal structure of a strongly causal spacetime determines
+its topology and conformal geometry---the causal order is more fundamental
+than the metric.
+\end{remark}

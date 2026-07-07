@@ -1,0 +1,440 @@
+\chapter{Pseudo-Riemannian Geometry}
+\label{ch:pseudoriemannian}
+
+\begin{quote}
+\textit{``The properties which distinguish space from other conceivable triply-extended
+quantities can only be deduced from experience.''}
+\hfill --- Bernhard Riemann, Habilitationsschrift (1854)
+\end{quote}
+
+\begin{quote}
+\textit{``The absolute differential calculus\ldots supplies the appropriate analytic
+instrument for the representation and study of any geometric or physical
+quantity.''}
+\hfill --- T.\ Levi-Civita, \emph{The Absolute Differential Calculus} (1925)
+\end{quote}
+
+\medskip\noindent
+This chapter marks the transition from the flat world of special relativity
+to the curved world of general relativity.  In Part~III we treated Minkowski space
+as an algebraic object---a vector space equipped with a bilinear form of
+signature $(1,n{-}1)$.  Now we pass to the differential-geometric setting:
+a smooth manifold $M$ equipped with a \emph{pseudo-Riemannian metric}, a
+smoothly varying inner product on each tangent space that need not be
+positive-definite.  The Levi-Civita connection---the unique torsion-free,
+metric-compatible covariant derivative---is the mathematical engine that
+will drive all of general relativity.
+\index{pseudo-Riemannian metric}
+\index{Levi-Civita connection}
+
+%% ----------------------------------------------------------------
+\section{The Metric Tensor}
+\label{sec:metric-tensor}
+%% ----------------------------------------------------------------
+
+\index{metric tensor}
+Riemann's 1854 Habilitationsschrift introduced the idea that geometry is
+determined by a \emph{measure-determination} (Maassbestimmung): at each
+point $p$ of an $n$-dimensional manifold, one specifies a symmetric
+bilinear form $g_p$ on the tangent space $T_pM$.  In local coordinates,
+$g = g_{\mu\nu}\, dx^\mu \otimes dx^\nu$.  When $g_p$ is positive-definite
+at every point, we have a \emph{Riemannian} manifold; when $g_p$ has
+indefinite signature, a \emph{pseudo-Riemannian} manifold.
+
+\begin{definition}[Pseudo-Riemannian metric]
+\label{def:prm}
+A \emph{pseudo-Riemannian metric}\index{pseudo-Riemannian metric!definition}
+on a manifold $M$ is a smooth assignment
+$p \mapsto g_p$ where each $g_p: T_pM \times T_pM \to R$ is:
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Symmetric:} $g_p(u,v) = g_p(v,u)$ for all $u,v \in T_pM$.
+  \item \textbf{Bilinear:} $g_p(au_1 + bu_2, v) = a\, g_p(u_1,v) + b\, g_p(u_2,v)$.
+  \item \textbf{Nondegenerate:} if $g_p(v,w)=0$ for all $w$, then $v=0$.
+\end{enumerate}
+\end{definition}
+
+\begin{mathbox}
+A pseudo-Riemannian metric $g$ is symmetric, bilinear, and nondegenerate:
+\[
+g_p(u,v) = g_p(v,u), \quad
+g_p(u_1+u_2, v) = g_p(u_1,v) + g_p(u_2,v), \quad
+g_p(v,-) = 0 \implies v = 0.
+\]
+\end{mathbox}
+
+\begin{leanbox}
+\begin{leancode}
+structure PseudoRiemannianMetric (M : Type u) (R : Type u)
+    [CommutativeRing R] where
+  inner : forall (p : M), Derivation M R p ->
+    Derivation M R p -> R
+  inner_symm : forall (p : M) (u v : Derivation M R p),
+    inner p u v = inner p v u
+  inner_add_left : forall (p : M) (u1 u2 v : Derivation M R p),
+    inner p (Derivation.add u1 u2) v =
+    Semiring.add (inner p u1 v) (inner p u2 v)
+  inner_smul_left : forall (p : M) (r : R)
+    (u v : Derivation M R p),
+    inner p (Derivation.smul r u) v =
+    Semiring.mul r (inner p u v)
+  nondegenerate : forall (p : M) (v : Derivation M R p),
+    (forall (w : Derivation M R p),
+      inner p v w = Semiring.zero) ->
+    forall (f : FunAlg M R), v.toFun f = Semiring.zero
+\end{leancode}
+\end{leanbox}
+
+\leanref{PseudoRiemannian}{51}
+
+Notice that nondegeneracy is formulated as: if $g_p(v,w)=0$ for all $w$,
+then $v$ acts as zero on every smooth function.  This is equivalent to
+saying $v = 0$ in the derivation model of tangent vectors.
+
+The bilinearity in the second argument follows from symmetry and first-argument
+linearity:
+
+\begin{leancode}
+theorem inner_add_right (g : PseudoRiemannianMetric M R) (p : M)
+    (u v1 v2 : Derivation M R p) :
+    g.inner p u (Derivation.add v1 v2) =
+    Semiring.add (g.inner p u v1) (g.inner p u v2) := by
+  rw [g.inner_symm, g.inner_add_left,
+      g.inner_symm p v1, g.inner_symm p v2]
+\end{leancode}
+
+%% ----------------------------------------------------------------
+\section{Causal Structure of the Metric}
+\label{sec:causal-classification}
+%% ----------------------------------------------------------------
+
+\index{causal classification}
+\index{timelike vector}
+\index{spacelike vector}
+\index{lightlike vector}
+
+When the metric has indefinite signature, tangent vectors fall into three
+classes based on their norm:
+
+\begin{definition}[Causal classification]
+\label{def:causal-class}
+Let $(M,g)$ be a pseudo-Riemannian manifold with Lorentzian signature.
+A tangent vector $v \in T_pM$ is:
+\begin{itemize}
+  \item \textbf{Timelike} if $g_p(v,v) < 0$,
+  \item \textbf{Spacelike} if $g_p(v,v) > 0$,
+  \item \textbf{Lightlike (null)} if $g_p(v,v) = 0$ and $v \neq 0$.
+\end{itemize}
+\end{definition}
+
+\begin{leancode}
+def PseudoRiemannianMetric.IsTimelikeAt
+    (g : PseudoRiemannianMetric M R) (p : M)
+    (v : Derivation M R p) : Prop :=
+  OrderedField.lt (g.inner p v v) Semiring.zero
+
+def PseudoRiemannianMetric.IsSpacelikeAt
+    (g : PseudoRiemannianMetric M R) (p : M)
+    (v : Derivation M R p) : Prop :=
+  OrderedField.lt Semiring.zero (g.inner p v v)
+
+def PseudoRiemannianMetric.IsLightlikeAt
+    (g : PseudoRiemannianMetric M R) (p : M)
+    (v : Derivation M R p) : Prop :=
+  g.inner p v v = Semiring.zero /\
+  Exists (fun (f : FunAlg M R) => v.toFun f <> Semiring.zero)
+\end{leancode}
+
+A \emph{Lorentzian metric}\index{Lorentzian metric} adds the requirement
+that timelike vectors exist at every point:
+
+\begin{leancode}
+structure LorentzianMetric (M : Type u) (R : Type u) [OrderedField R]
+    extends PseudoRiemannianMetric M R where
+  exists_timelike : forall (p : M), Exists (fun (v : Derivation M R p) =>
+    OrderedField.lt (inner p v v) Semiring.zero)
+\end{leancode}
+
+%% ----------------------------------------------------------------
+\section{Manifolds with Dimension and Signature}
+\label{sec:prm-dimension}
+%% ----------------------------------------------------------------
+
+\index{signature!metric}
+\index{PseudoRiemannianManifold@\texttt{PseudoRiemannianManifold}}
+
+The metric has signature $(p,q)$ with $p$ positive and $q$ negative
+eigenvalues, and the total dimension is $n = p + q$.  We record
+this data in a structure that bundles the metric with its dimension:
+
+\begin{mathbox}
+A pseudo-Riemannian manifold of dimension $n$ has signature $(p,q)$ with
+$p + q = n$. A \emph{Lorentzian} manifold has $p = 1$ (one timelike direction).
+A \emph{Riemannian} manifold has $q = 0$ (all directions spacelike).
+\end{mathbox}
+
+\begin{leanbox}
+\begin{leancode}
+structure PseudoRiemannianManifold (n : Nat) (M : Type u)
+    (R : Type u) [CommutativeRing R] where
+  metric : PseudoRiemannianMetric M R
+  sig_p : Nat
+  sig_q : Nat
+  sig_sum : sig_p + sig_q = n
+\end{leancode}
+\end{leanbox}
+
+\leanref{PseudoRiemannianN}{70}
+
+For Lorentzian manifolds we specialize to signature $(1, n{-}1)$:
+
+\begin{leancode}
+structure LorentzianManifoldN (n : Nat) (M : Type u) (R : Type u)
+    [OrderedField R]
+    extends PseudoRiemannianManifold n M R where
+  exists_timelike : forall (p : M), Exists (fun (v : Derivation M R p) =>
+    OrderedField.lt (metric.inner p v v) Semiring.zero)
+  lorentzian : sig_p = 1
+\end{leancode}
+
+The constraint \lean{lorentzian : sig\_p = 1} together with \lean{sig\_sum}
+forces $q = n - 1$:
+
+\begin{leancode}
+theorem lorentzian_sig_q (man : LorentzianManifoldN n M R) :
+    man.sig_q = n - 1 := by
+  have h := man.sig_sum
+  rw [man.lorentzian] at h
+  omega
+\end{leancode}
+
+Standard 4-dimensional spacetime is defined as an abbreviation:
+
+\begin{leancode}
+abbrev Spacetime4 (M : Type u) (R : Type u) [OrderedField R] :=
+  LorentzianManifoldN 4 M R
+\end{leancode}
+
+\begin{theorem}
+In a 4-dimensional spacetime, $p = 1$ and $q = 3$.
+\end{theorem}
+
+\begin{leancode}
+theorem sig_eq (st : Spacetime4 M R) :
+    st.sig_p = 1 /\ st.sig_q = 3 :=
+  <<st.lorentzian, st.lorentzian_sig_q>>
+\end{leancode}
+
+\index{Riemannian manifold}
+Riemannian manifolds ($q = 0$, positive-definite metric) are the other
+important specialization:
+
+\begin{leancode}
+structure RiemannianManifoldN (n : Nat) (M : Type u) (R : Type u)
+    [CommutativeRing R]
+    extends PseudoRiemannianManifold n M R where
+  riemannian : sig_q = 0
+\end{leancode}
+
+%% ----------------------------------------------------------------
+\section{The Levi-Civita Connection}
+\label{sec:levi-civita}
+%% ----------------------------------------------------------------
+
+\index{Levi-Civita connection!definition}
+\index{covariant derivative}
+\index{connection}
+
+Given a pseudo-Riemannian metric, one needs a notion of ``differentiating''
+vector fields.  A \emph{covariant derivative} (connection) $\nabla$ assigns
+to each pair $(X,Y)$ of vector fields a new vector field $\nabla_X Y$,
+subject to linearity and the Leibniz rule:
+
+\begin{definition}[Covariant derivative]
+\label{def:cov-deriv}
+A covariant derivative on $M$ satisfies:
+\begin{enumerate}[label=(\roman*)]
+  \item $\nabla_{fX+gY} Z = f\nabla_X Z + g\nabla_Y Z$ \quad
+        ($\mathscr{F}(M)$-linearity in $X$),
+  \item $\nabla_X(fY) = (Xf)Y + f\nabla_X Y$ \quad (Leibniz rule in $Y$).
+\end{enumerate}
+\end{definition}
+
+\begin{leancode}
+structure CovariantDerivative (M : Type u) (R : Type u)
+    [CommutativeRing R] where
+  nabla : VectorField M R -> VectorField M R -> VectorField M R
+  nabla_add_first : forall (X1 X2 Y : VectorField M R),
+    nabla (vadd X1 X2) Y = vadd (nabla X1 Y) (nabla X2 Y)
+  nabla_flinear_first : forall (f : FunAlg M R)
+    (X Y : VectorField M R),
+    nabla (fmul f X) Y = fmul f (nabla X Y)
+  nabla_add_second : forall (X Y1 Y2 : VectorField M R),
+    nabla X (vadd Y1 Y2) = vadd (nabla X Y1) (nabla X Y2)
+  nabla_leibniz : forall (X : VectorField M R)
+    (f : FunAlg M R) (Y : VectorField M R),
+    nabla X (fmul f Y) =
+    vadd (fmul (X.apply f) Y) (fmul f (nabla X Y))
+\end{leancode}
+
+\leanref{LeviCivita}{125}
+
+\index{torsion-free}
+\index{metric compatibility}
+
+Two additional conditions select a unique connection:
+
+\begin{definition}[Torsion-free and metric-compatible]
+\label{def:torsion-metric}
+A connection is:
+\begin{itemize}
+  \item \textbf{Torsion-free:} $\nabla_X Y - \nabla_Y X = [X,Y]$.
+  \item \textbf{Metric-compatible:} $X(g(Y,Z)) = g(\nabla_X Y, Z) + g(Y, \nabla_X Z)$.
+\end{itemize}
+\end{definition}
+
+\begin{leancode}
+def IsTorsionFree (conn : CovariantDerivative M R) : Prop :=
+  forall (X Y : VectorField M R) (p : M) (f : FunAlg M R),
+    Semiring.add
+      (((conn.nabla X Y).at_point p).toFun f)
+      (Ring.neg (((conn.nabla Y X).at_point p).toFun f)) =
+    ((lieBracket X Y).at_point p).toFun f
+
+def IsMetricCompatible (conn : CovariantDerivative M R)
+    (g : PseudoRiemannianMetric M R) : Prop :=
+  forall (X Y Z : VectorField M R) (p : M),
+    (X.at_point p).toFun (fun q =>
+      g.inner q (Y.at_point q) (Z.at_point q)) =
+    Semiring.add
+      (g.inner p ((conn.nabla X Y).at_point p) (Z.at_point p))
+      (g.inner p (Y.at_point p) ((conn.nabla X Z).at_point p))
+\end{leancode}
+
+\begin{theorem}[Fundamental Theorem of Riemannian Geometry]
+\label{thm:fund-riemannian}
+\index{Fundamental Theorem of Riemannian Geometry}
+For any pseudo-Riemannian metric $g$, there exists a \emph{unique}
+connection that is both torsion-free and metric-compatible.  This is the
+\emph{Levi-Civita connection}.
+\end{theorem}
+
+\begin{leancode}
+structure LeviCivitaConnection (M : Type u) (R : Type u)
+    [CommutativeRing R]
+    (g : PseudoRiemannianMetric M R)
+    extends CovariantDerivative M R where
+  torsion_free : IsTorsionFree toCovariantDerivative
+  metric_compatible : IsMetricCompatible toCovariantDerivative g
+
+axiom levi_civita_exists (g : PseudoRiemannianMetric M R) :
+    Nonempty (LeviCivitaConnection M R g)
+
+axiom levi_civita_unique
+    (lc1 lc2 : LeviCivitaConnection M R g)
+    (X Y : VectorField M R) (p : M) (f : FunAlg M R) :
+    ((lc1.nabla X Y).at_point p).toFun f =
+    ((lc2.nabla X Y).at_point p).toFun f
+\end{leancode}
+
+\leanref{LeviCivita}{199}
+
+%% ----------------------------------------------------------------
+\section{The Koszul Formula}
+\label{sec:koszul}
+%% ----------------------------------------------------------------
+
+\index{Koszul formula}
+
+The constructive content of the Fundamental Theorem is the \emph{Koszul formula},
+which determines $g(\nabla_X Y, Z)$ for all $Z$ from the metric and Lie bracket
+alone:
+\begin{equation}
+\label{eq:koszul}
+2\,g(\nabla_X Y, Z) = X(g(Y,Z)) + Y(g(X,Z)) - Z(g(X,Y))
+  + g([X,Y],Z) - g([X,Z],Y) - g([Y,Z],X).
+\end{equation}
+
+Since $g$ is nondegenerate, knowing $g(\nabla_X Y, Z)$ for all $Z$
+uniquely determines $\nabla_X Y$.
+
+\begin{leancode}
+axiom koszul_formula
+    (lc : LeviCivitaConnection M R g)
+    (X Y Z : VectorField M R) (p : M) :
+    Semiring.mul (Semiring.add (Semiring.one : R) Semiring.one)
+      (g.inner p ((lc.nabla X Y).at_point p) (Z.at_point p)) =
+    Semiring.add
+      (Semiring.add
+        (Semiring.add
+          ((X.at_point p).toFun (fun q =>
+            g.inner q (Y.at_point q) (Z.at_point q)))
+          ((Y.at_point p).toFun (fun q =>
+            g.inner q (X.at_point q) (Z.at_point q))))
+        (Ring.neg ((Z.at_point p).toFun (fun q =>
+            g.inner q (X.at_point q) (Y.at_point q)))))
+      (Semiring.add
+        (Semiring.add
+          (g.inner p ((lieBracket X Y).at_point p) (Z.at_point p))
+          (Ring.neg (g.inner p ((lieBracket X Z).at_point p)
+            (Y.at_point p))))
+        (Ring.neg (g.inner p ((lieBracket Y Z).at_point p)
+            (X.at_point p))))
+\end{leancode}
+
+\leanref{LeviCivita}{227}
+
+%% ----------------------------------------------------------------
+\section{The Bridge from SR to GR}
+\label{sec:bridge-sr-gr}
+%% ----------------------------------------------------------------
+
+\index{Minkowski manifold}
+\index{MinkowskiManifold@\texttt{MinkowskiManifold}}
+
+The file \leanfile{MinkowskiManifold} provides the bridge between the
+algebraic world of special relativity (Part~III) and the
+differential-geometric world of general relativity.  The key constructions are:
+
+\begin{enumerate}
+  \item A \emph{directional derivative} $D_v$ at each point $p$ of Minkowski space,
+    creating a \lean{Derivation} from an algebraic vector $v$.
+  \item A pseudo-Riemannian metric \lean{minkowskiPRM} whose inner product
+    agrees with the algebraic Minkowski metric:
+    $g_p(D_v, D_w) = \eta(v,w)$.
+  \item A \emph{flat} Levi-Civita connection \lean{minkowskiLC} whose
+    Riemann curvature vanishes identically.
+\end{enumerate}
+
+\begin{leancode}
+-- The PRM agrees with the algebraic Minkowski inner product
+axiom minkowskiPRM_agrees (p : MinkowskiN n F) (v w : MinkowskiN n F) :
+    (minkowskiPRM n F).inner p
+      (directionalDeriv p v) (directionalDeriv p w) =
+    (minkowskiMetricN n F).toFun v w
+
+-- Minkowski space is flat
+axiom minkowski_is_flat (n : Nat) (F : Type u) [OrderedField F] :
+    IsFlat (minkowskiLC n F).toCovariantDerivative
+\end{leancode}
+
+\leanref{MinkowskiManifold}{82}
+
+The flatness of Minkowski space means that \emph{special relativity is the
+special case of general relativity where the curvature vanishes}.  Every
+result we proved in Part~III---Lorentz transformations, time dilation,
+length contraction---holds in any pseudo-Riemannian manifold that happens
+to be flat.  The passage to general relativity is precisely the passage to
+nonzero curvature.
+
+\begin{remark}[Historical note]
+\index{Gauss, C.F.}
+\index{Riemann, B.}
+\index{Levi-Civita, T.}
+The logical thread runs: Gauss (1827, intrinsic geometry of surfaces)
+$\to$ Riemann (1854, $n$-dimensional manifolds with metric) $\to$
+Christoffel (1869, transformation law for connection coefficients) $\to$
+Ricci and Levi-Civita (1900, absolute differential calculus) $\to$
+Levi-Civita (1917, parallel transport).  Einstein used this mathematical
+machinery, developed over 90 years, to formulate general relativity in
+1915.
+\end{remark}

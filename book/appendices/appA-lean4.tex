@@ -1,0 +1,423 @@
+% appA-lean4.tex — Introduction to Lean 4
+% Appendix A of Mathematical Physics in Lean 4
+
+\chapter{Introduction to Lean 4}
+\label{app:lean4}
+
+\begin{quote}
+\itshape
+``The computer does not merely verify a proof; it forces the mathematician
+to articulate every logical step, revealing gaps invisible to the
+unaided eye.'' --- attributed to Vladimir Voevodsky
+\end{quote}
+
+\noindent
+This appendix provides mathematicians and physicists with a working
+introduction to Lean~4, the language in which every definition and theorem
+in this book has been formalized. No prior programming experience is
+assumed. The goal is to equip the reader to read, modify, and extend
+the formalization presented in the main text.
+
+
+%% =====================================================================
+\section{What Is Lean 4?}
+\label{sec:lean4-what}
+\index{Lean 4}
+
+Lean~4 is an open-source theorem prover and programming language
+developed by Leonardo de~Moura and his collaborators at Microsoft
+Research and, subsequently, the Lean Focused Research
+Organization~\cite{deMoura2021}. It serves two roles simultaneously:
+
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{A proof assistant.} Lean~4's kernel verifies that every
+    claimed theorem genuinely follows from its stated hypotheses. The
+    kernel is small (roughly 5{,}000 lines of C++) and has been
+    designed for trustworthiness: any proof accepted by the kernel is
+    correct relative to the axioms of its type theory.
+  \item \textbf{A programming language.} Lean~4 compiles to C and
+    supports general-purpose programming, including metaprogramming.
+    Its macro and elaboration framework allows users to extend the
+    language's syntax at will.
+\end{enumerate}
+
+Lean~4 belongs to the family of dependently typed languages descended
+from Martin-L\"of type theory~\cite{martinlof1984}, alongside Coq,
+Agda, and Idris. Its type theory is the \emph{Calculus of Inductive
+Constructions} augmented with quotient types and a proof-irrelevant
+universe \lean{Prop}.
+
+
+%% =====================================================================
+\section{Dependent Type Theory in Brief}
+\label{sec:lean4-dtt}
+\index{dependent type theory}
+
+In ordinary typed languages, the type of a function's output does not
+depend on the \emph{value} of its input. In Lean~4, it can. A
+function
+\begin{leancode}
+def vec (n : Nat) : Type := Fin n -> Float
+\end{leancode}
+returns a \emph{type} that varies with the natural number~$n$. This
+mechanism---dependent function types, written
+$\prod_{x:A} B(x)$ or \ilean{(x : A) -> B x} in Lean---is the
+foundation on which the entire formalization rests.
+
+\paragraph{Universes.}
+Types themselves have types. The type of \lean{Nat} is \lean{Type 0}
+(usually abbreviated \lean{Type}); the type of \lean{Type 0} is
+\lean{Type 1}, and so on. This hierarchy of \emph{universes}
+prevents Russell-style paradoxes. Propositions live in a special
+universe \lean{Prop}, which is \emph{proof-irrelevant}: any two
+proofs of the same proposition are definitionally equal.
+
+\paragraph{Inductive types.}
+Lean~4 supports a rich theory of inductive types. Natural numbers,
+lists, binary trees, and the logical connectives $\land$, $\lor$,
+$\exists$ are all defined as inductive types. Structure types (used
+for algebraic classes such as \lean{Group} and \lean{Ring} throughout
+this book) are a special case of single-constructor inductive types.
+
+
+%% =====================================================================
+\section{Propositions as Types}
+\label{sec:lean4-pat}
+\index{Curry--Howard correspondence}\index{propositions as types}
+
+The Curry--Howard correspondence identifies propositions with types
+and proofs with terms:
+
+\medskip
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Logic} & \textbf{Type theory} \\
+\midrule
+Proposition $P$ & Type $P : \mathrm{Prop}$ \\
+Proof of $P$ & Term $h : P$ \\
+Implication $P \Rightarrow Q$ & Function type $P \to Q$ \\
+Conjunction $P \land Q$ & Product type $P \times Q$ \\
+Disjunction $P \lor Q$ & Sum type $P \oplus Q$ \\
+Universal $\forall x, P(x)$ & Dependent function $(x : A) \to P\, x$ \\
+Existential $\exists x, P(x)$ & Dependent pair $\Sigma\, x : A,\; P\, x$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\medskip
+
+\noindent
+Thus ``proving a theorem'' in Lean means ``constructing a term of
+the corresponding type.'' The kernel checks that the term is
+well-typed, and therefore that the proof is valid.
+
+
+%% =====================================================================
+\section{How Lean 4 Code Is Organized}
+\label{sec:lean4-structure}
+\index{namespace}\index{section}
+
+A Lean~4 project is a collection of \texttt{.lean} files arranged in
+a directory hierarchy. Each file is a \emph{module} whose name
+mirrors its file path: the file
+\texttt{MathPhysics/Algebra/Group.lean} defines the module
+\lean{MathPhysics.Algebra.Group}.
+
+Key organizational constructs include:
+\begin{description}[style=nextline]
+  \item[\ilean{import}] brings another module's declarations into
+    scope.
+  \item[\ilean{namespace} / \ilean{end}] groups declarations under a
+    common prefix.
+  \item[\ilean{section} / \ilean{end}] introduces local
+    \ilean{variable} declarations that scope over multiple definitions.
+  \item[\ilean{open}] makes a namespace's contents available without
+    qualification.
+\end{description}
+
+
+%% =====================================================================
+\section{Key Lean 4 Syntax}
+\label{sec:lean4-syntax}
+
+\subsection{Definitions and declarations}
+
+\begin{leancode}
+-- A definition (computable)
+def double (n : Nat) : Nat := 2 * n
+
+-- An abbreviation (unfolds during elaboration)
+abbrev Vec3 (F : Type) := Fin 3 -> F
+
+-- A noncomputable definition (no code generation)
+noncomputable def minkowskiInner (v w : Fin 4 -> F) : F := ...
+
+-- A theorem (proof term)
+theorem add_comm (a b : Nat) : a + b = b + a := ...
+
+-- An axiom (postulated without proof)
+axiom finSum_distrib : ...
+\end{leancode}
+
+The distinction between \ilean{def} and \ilean{abbrev} is critical in
+this formalization. We use \ilean{abbrev} for type aliases so that
+Lean's instance-resolution mechanism can see through the alias.
+The keyword \ilean{noncomputable} marks definitions that use axioms
+incompatible with code generation (e.g., our axiomatized
+\lean{finSum}).
+
+\subsection{Structures and type classes}
+\label{sec:lean4-classes}
+\index{type class}\index{structure}
+
+\begin{leancode}
+-- A structure (single-constructor inductive type)
+structure Semigroup (G : Type) where
+  mul : G -> G -> G
+  mul_assoc : forall a b c, mul (mul a b) c = mul a (mul b c)
+
+-- A class (structure with instance resolution)
+class Group (G : Type) extends Monoid G where
+  inv : G -> G
+  mul_left_inv : forall a, mul (inv a) a = one
+
+-- An instance (provides class data for a specific type)
+instance : Group Int where
+  ...
+\end{leancode}
+
+The \ilean{extends} keyword creates an inheritance chain: a
+\lean{Group} automatically includes all the fields of a \lean{Monoid},
+which in turn extends \lean{Semigroup}. This mirrors the algebraic
+hierarchy $\text{Semigroup} \subset \text{Monoid} \subset
+\text{Group}$.
+
+
+%% =====================================================================
+\section{The Tactic Language}
+\label{sec:lean4-tactics}
+\index{tactic}
+
+Proofs in Lean~4 can be written as explicit terms or composed
+interactively using \emph{tactics}. A tactic transforms a \emph{goal}
+(a type to be inhabited) into zero or more subgoals.
+
+\begin{leancode}
+theorem my_theorem (h1 : P) (h2 : P -> Q) : Q := by
+  apply h2
+  exact h1
+\end{leancode}
+
+The keyword \ilean{by} switches from term mode to tactic mode.
+
+\subsection{Common tactics reference}
+
+\Cref{tab:lean4-tactics} lists the tactics most frequently used in
+the formalization.
+
+\begin{longtable}{>{\ttfamily}l p{9cm}}
+\caption{Common Lean~4 tactics used in this formalization.}
+\label{tab:lean4-tactics} \\
+\toprule
+\normalfont\textbf{Tactic} & \textbf{Description} \\
+\midrule
+\endfirsthead
+\toprule
+\normalfont\textbf{Tactic} & \textbf{Description} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+exact e & Close the goal by providing the exact proof term \texttt{e}. \\
+apply f & Reduce the goal by applying a function or theorem \texttt{f},
+  leaving the arguments as new subgoals. \\
+intro x & Introduce a hypothesis or variable from a $\forall$ or
+  $\to$ goal. \\
+intros & Introduce all leading binders at once. \\
+rw [h] & Rewrite the goal using an equation \texttt{h}. The variant
+  \texttt{rw [$\leftarrow$ h]} rewrites right-to-left. \\
+simp & Apply a collection of simplification lemmas (tagged
+  \texttt{@[simp]}) to close or simplify the goal. \\
+simp only [h] & Simplify using only the explicitly listed lemmas. \\
+calc & Begin a calculational proof chain of equalities or inequalities. \\
+constructor & Split a goal of the form $P \land Q$ or apply a
+  structure constructor. \\
+cases h & Perform case analysis on a hypothesis \texttt{h}. \\
+induction n & Perform structural induction on \texttt{n}. \\
+have h := e & Introduce a local hypothesis \texttt{h} with proof \texttt{e}. \\
+show T & Change the goal's display form to \texttt{T} (must be
+  definitionally equal). \\
+funext x & Prove function extensionality: two functions are equal if
+  they agree on all inputs. \\
+ext & Apply registered extensionality lemmas. \\
+congr & Prove goals of the form $f\, a = f\, b$ by reducing to
+  $a = b$. \\
+trivial & Close trivially true goals. \\
+contradiction & Close goals where the hypotheses are contradictory. \\
+rfl & Close goals of the form $a = a$ by reflexivity. \\
+assumption & Close the goal if it matches one of the hypotheses. \\
+specialize h e & Specialize a universally quantified hypothesis
+  \texttt{h} to a particular argument \texttt{e}. \\
+
+\end{longtable}
+
+
+%% =====================================================================
+\section{The Kernel and Trusted Code Base}
+\label{sec:lean4-kernel}
+\index{kernel}
+
+The correctness guarantee of Lean~4 rests on its \emph{kernel}, a
+small, independent type checker. When a file is compiled, the
+elaborator translates surface syntax into kernel terms, and the kernel
+verifies each declaration. The kernel checks:
+
+\begin{enumerate}[label=(\roman*)]
+  \item Every term is well-typed.
+  \item Every inductive type satisfies the positivity condition
+    (preventing non-termination).
+  \item Universe levels are consistent.
+  \item Axioms are used only as declared.
+\end{enumerate}
+
+The kernel accepts four axioms beyond the type theory itself:
+\begin{itemize}
+  \item \lean{propext}: Propositional extensionality---logically
+    equivalent propositions are equal.
+  \item \lean{Quot.sound}: The quotient axiom, enabling quotient types.
+  \item \lean{Classical.choice}: The axiom of choice, making Lean
+    classical.
+  \item Function extensionality (\lean{funext}) is derivable from
+    \lean{Quot.sound}.
+\end{itemize}
+
+Our formalization adds additional domain-specific axioms (such as
+\lean{finSum} properties and metric-compatibility conditions) whose
+role and necessity are discussed in \cref{app:stats}.
+
+
+%% =====================================================================
+\section{Reading Lean Code as a Mathematician}
+\label{sec:lean4-reading}
+
+For a mathematician encountering Lean for the first time, the
+following translation guide may help:
+
+\begin{longtable}{p{5.5cm} p{8cm}}
+\toprule
+\textbf{Mathematical practice} & \textbf{Lean equivalent} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Mathematical practice} & \textbf{Lean equivalent} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+``Let $G$ be a group'' & \ilean{variable [Group G]} \\
+``Let $f : V \to W$ be linear'' & \ilean{variable (f : LinearMap R V W)} \\
+``Define $\eta = \mathrm{diag}(-1,1,\ldots,1)$'' &
+  \ilean{noncomputable def minkowskiMatrix ...} \\
+``By associativity'' & \ilean{rw [Semigroup.mul\_assoc]} \\
+``This follows from the definition'' & \ilean{rfl} or \ilean{simp only [...]} \\
+``The proof is standard'' & A tactic block after \ilean{:= by} \\
+``Let $\epsilon > 0$'' & \ilean{intro epsilon h\_pos} \\
+``WLOG'' & Pattern matching or \ilean{cases} \\
+``The converse is similar'' & Often a separate theorem statement \\
+``Summing over $i$'' & \ilean{finSum (fun i => ...)} \\
+\end{longtable}
+
+\paragraph{Notation.}
+Lean~4 uses Unicode extensively. The source files use symbols such as
+$\forall$ (\ilean{\\forall}), $\to$ (\ilean{\\to} or \ilean{\\r}),
+$\lambda$ (\ilean{\\lam} or \ilean{fun}), $\langle\rangle$
+(\ilean{\\<} and \ilean{\\>}), and $\nabla$ (\ilean{\\nabla}). Most
+editors with Lean support will render these automatically.
+
+
+%% =====================================================================
+\section{Installing and Running the Project}
+\label{sec:lean4-install}
+\index{installation}
+
+\subsection{Prerequisites}
+The formalization requires:
+\begin{itemize}
+  \item \textbf{Lean 4} (version 4.x or later), installed via
+    \texttt{elan}, the Lean version manager.
+  \item \textbf{Lake}, the Lean build system, which ships with Lean.
+  \item A text editor with Lean support: VS~Code with the
+    \texttt{lean4} extension is recommended.
+\end{itemize}
+
+\subsection{Building the project}
+
+\begin{verbatim}
+  # Install elan (if not already installed)
+  curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh
+
+  # Clone and build
+  git clone <repository-url>
+  cd mathematical_physics
+  lake build
+\end{verbatim}
+
+The \texttt{lake build} command compiles all 63 source files. On a
+modern machine, the initial build takes approximately 2--5 minutes.
+Subsequent incremental builds are much faster.
+
+\subsection{Navigating the code}
+
+The root file \texttt{MathPhysics.lean} imports all modules. Opening
+any individual file in VS~Code (with the Lean extension) provides
+interactive feedback: hover over any identifier to see its type,
+place the cursor inside a tactic proof to see the current goal state,
+and use ``Go to Definition'' to navigate the dependency graph.
+
+\subsection{No Mathlib dependency}
+
+This project is entirely self-contained. It does not depend on
+Mathlib, Lean's comprehensive mathematics library. Every algebraic
+structure---from semigroups to ordered fields---is built from scratch.
+This design choice has pedagogical and philosophical motivations
+discussed in the Preface: the reader can trace every definition back
+to the axioms of Lean's type theory without encountering an external
+black box.
+
+
+%% =====================================================================
+\section{The Role of Axioms in This Formalization}
+\label{sec:lean4-axioms}
+\index{axiom!role of}
+
+Beyond Lean's built-in axioms (\lean{propext}, \lean{Quot.sound},
+\lean{Classical.choice}), this formalization introduces domain-specific
+axioms. These fall into several categories:
+
+\begin{description}[style=nextline]
+  \item[Summation axioms (\lean{finSum})]
+    Since Mathlib's \texttt{Finset.sum} is unavailable, finite
+    summation is axiomatized with properties such as linearity and
+    commutativity. Concrete expansion lemmas
+    (\lean{finSum\_one}, \lean{finSum\_two}, \lean{finSum\_four})
+    are derived from base axioms \lean{finSum\_empty} and
+    \lean{finSum\_succ}.
+
+  \item[Geometric axioms]
+    The Levi-Civita connection, covariant derivatives of curvature
+    tensors, and metric-compatibility conditions are axiomatized at
+    the geometric level, reflecting the standard postulates of
+    pseudo-Riemannian geometry.
+
+  \item[Physical axioms]
+    Quantities such as the Einstein--Hilbert action, the
+    stress-energy tensor, and the Schwarzschild metric are introduced
+    axiomatically, encoding the physical content of general relativity.
+\end{description}
+
+Every axiom is explicitly declared with the \ilean{axiom} keyword,
+ensuring full transparency. The total count of axioms, their
+distribution across modules, and their logical dependencies are
+tabulated in \cref{app:stats}.

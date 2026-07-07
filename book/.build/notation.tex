@@ -1,0 +1,92 @@
+% notation.tex — Notation reference table
+
+\chapter*{Notation}
+\addcontentsline{toc}{chapter}{Notation}
+\label{ch:notation}
+
+\begin{longtable}{>{\raggedright}p{3cm} p{7cm} p{4cm}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} & \textbf{Lean name} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Symbol} & \textbf{Meaning} & \textbf{Lean name} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+\multicolumn{3}{l}{\textbf{Algebraic Structures}} \\
+\midrule
+$(G, \cdot, e)$ & Group with multiplication and identity & \lean{Group} \\
+$(R, +, \cdot, 0, 1)$ & Ring & \lean{Ring} \\
+$(F, +, \cdot, 0, 1)$ & Field & \lean{Field} \\
+$(M, +, \cdot)$ & Module over a ring $R$ & \lean{Module R M} \\
+$\mathrm{GL}(n,F)$ & General linear group & \lean{GLn} \\
+$\mathfrak{g}$ & Lie algebra & \lean{LieAlgebra} \\
+$[X, Y]$ & Lie bracket & \lean{lieBracket} \\
+$\mathrm{Cl}(V,Q)$ & Clifford algebra & \lean{CliffordAlgebra} \\
+\addlinespace
+\multicolumn{3}{l}{\textbf{Linear Algebra}} \\
+\midrule
+$\mathrm{Fin}\,n$ & Finite type with $n$ elements & \lean{Fin n} \\
+$F^n$ & $n$-dimensional vector space & \lean{FinVec n F} \\
+$Q(v)$ & Quadratic form & \lean{QuadraticForm} \\
+$B(v,w)$ & Bilinear form & \lean{BilinearForm} \\
+$\eta$ & Minkowski metric & \lean{minkowskiMatrix} \\
+$\eta(v,w)$ & Minkowski inner product & \lean{minkowskiInner} \\
+$\sum_{i}$ & Finite sum over index & \lean{finSum} \\
+\addlinespace
+\multicolumn{3}{l}{\textbf{Topology \& Manifolds}} \\
+\midrule
+$(X, \tau)$ & Topological space & \lean{TopologicalSpace} \\
+$\mathcal{M}$ & Smooth manifold & \lean{SmoothManifold} \\
+$T_p\mathcal{M}$ & Tangent space at $p$ & \lean{TangentSpace} \\
+$\Omega^k(\mathcal{M})$ & Differential $k$-forms & \lean{DifferentialForm} \\
+$\dform$ & Exterior derivative & \lean{exteriorDerivative} \\
+$\hodge$ & Hodge star & \lean{hodgeStar} \\
+$H^k_{\mathrm{dR}}$ & de Rham cohomology & \lean{deRhamCohomology} \\
+$\pi_1(X,x_0)$ & Fundamental group & \lean{FundamentalGroup} \\
+\addlinespace
+\multicolumn{3}{l}{\textbf{Fibre Bundles}} \\
+\midrule
+$(E, \pi, B, F)$ & Fibre bundle & \lean{FibreBundle} \\
+$\Gamma(E)$ & Sections of $E$ & \lean{Section} \\
+$\omega$ & Connection 1-form & \lean{Connection} \\
+$\Omega$ & Curvature 2-form & \lean{curvatureForm} \\
+\addlinespace
+\multicolumn{3}{l}{\textbf{Special Relativity}} \\
+\midrule
+$\mathbb{M}^n$ & $n$-dimensional Minkowski space & \lean{MinkowskiN n F} \\
+$\mathrm{O}(1,n{-}1)$ & Lorentz group & \lean{LorentzGroupN} \\
+$\mathrm{SO}^+(1,n{-}1)$ & Proper orthochronous Lorentz group & \lean{RestrictedLorentzN} \\
+$\Lambda$ & Lorentz transformation & \lean{LorentzTransformN} \\
+$E = mc^2$ & Mass--energy equivalence & \lean{energy\_equals\_mc2\_n} \\
+\addlinespace
+\multicolumn{3}{l}{\textbf{General Relativity}} \\
+\midrule
+$g_{\mu\nu}$ & Pseudo-Riemannian metric & \lean{PseudoRiemannianMetricN} \\
+$\Gamma^\lambda_{\mu\nu}$ & Christoffel symbols & \lean{christoffelN} \\
+$R^\rho{}_{\sigma\mu\nu}$ & Riemann curvature & \lean{riemannN} \\
+$R_{\mu\nu}$ & Ricci tensor & \lean{ricciTensorN} \\
+$R$ & Ricci scalar & \lean{ricciScalarN} \\
+$G_{\mu\nu}$ & Einstein tensor & \lean{einsteinTensorN} \\
+$C_{\mu\nu\rho\sigma}$ & Weyl tensor & \lean{weylTensorN} \\
+$T_{\mu\nu}$ & Stress-energy tensor & \lean{StressEnergyTensor} \\
+$\nabla_\mu$ & Covariant derivative & \lean{CovariantDerivativeN} \\
+\addlinespace
+\multicolumn{3}{l}{\textbf{Dimension-Dependent Quantities}} \\
+\midrule
+$\frac{n(n-3)}{2}$ & Gravitational wave d.o.f. & \lean{weyl\_dof\_formula\_n} \\
+$G_{\mu\nu}|_{n=2} = 0$ & Einstein vanishes in 2D & \lean{einstein\_vanishes\_2d} \\
+$\mathrm{Riem}=0$ in vacuum, $n=3$ & No vacuum curvature in 3D & \lean{vacuum\_flat\_3d} \\
+\addlinespace
+\multicolumn{3}{l}{\textbf{Advanced Topics}} \\
+\midrule
+$F_{\mu\nu}$ & Yang--Mills field strength & \lean{fieldStrength} \\
+$S_{\mathrm{EH}}$ & Einstein--Hilbert action & \lean{einsteinHilbertAction} \\
+$\mathcal{L}_X$ & Lie derivative & \lean{lieDerivative} \\
+$J^\mu$ & Noether current & \lean{noetherCurrent} \\
+$(h_{ij}, K_{ij})$ & ADM variables & \lean{ADMData} \\
+
+\end{longtable}

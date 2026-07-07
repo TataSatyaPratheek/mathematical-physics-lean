@@ -1,0 +1,280 @@
+\chapter{Differential Forms}
+\label{ch:forms}
+
+\begin{quote}
+\itshape
+``The boundary of a boundary is zero.''
+--- J.A.~Wheeler, in Misner, Thorne, Wheeler, \textit{Gravitation} (1973)
+\end{quote}
+
+\noindent
+Differential forms provide the natural language for integration on manifolds,
+for Maxwell's equations, for the calculus of variations, and for the cohomological
+invariants of topology.  This chapter formalizes the abstract graded algebra of
+differential forms, the exterior derivative, the wedge product, and the interior
+product, following \leanfile{DifferentialForms}.
+
+The central identity $d^2 = 0$ --- Wheeler's ``boundary of a boundary is zero'' ---
+is the thread connecting topology (de Rham cohomology), physics (the Bianchi
+identity, charge conservation), and analysis (the Poincar\'{e} lemma).
+
+%% ====================================================================
+\section{The Graded Algebra of Differential Forms}
+\label{sec:graded-algebra}
+\index{differential forms}\index{graded algebra}
+
+Rather than constructing differential forms from tensor products of cotangent
+spaces (which would require substantial linear algebra infrastructure), the
+formalization takes an axiomatic approach.  A system of differential forms is
+a graded algebra $\Omega^k$ equipped with a wedge product, an exterior
+derivative, and the algebraic laws they satisfy.
+
+\begin{definition}[Differential Forms]
+\label{def:differential-forms}
+\index{differential forms!definition}
+A \emph{differential forms algebra} over a commutative ring $R$ is a graded
+family of types $\Omega^k$ (for $k \in \mathbb{N}$) equipped with:
+\begin{itemize}
+  \item An $R$-module structure (addition, zero, negation, scalar multiplication) on each $\Omega^k$.
+  \item A \emph{wedge product} $\wedge : \Omega^p \times \Omega^q \to \Omega^{p+q}$.
+  \item An \emph{exterior derivative} $d : \Omega^k \to \Omega^{k+1}$.
+\end{itemize}
+subject to the axioms listed below.
+\end{definition}
+
+\leanref{DifferentialForms}{75}
+
+\begin{leancode}
+class DifferentialForms (R : Type u) (Ω : Nat → Type u)
+    [CommutativeRing R] where
+  add : ∀ (k : Nat), Ω k → Ω k → Ω k
+  zero : ∀ (k : Nat), Ω k
+  neg : ∀ (k : Nat), Ω k → Ω k
+  smul : ∀ (k : Nat), R → Ω k → Ω k
+  wedge : ∀ (p q : Nat), Ω p → Ω q → Ω (p + q)
+  d : ∀ (k : Nat), Ω k → Ω (k + 1)
+  -- d² = 0
+  d_squared : ∀ (k : Nat) (a : Ω k),
+    d (k+1) (d k a) = zero (k+2)
+  -- Graded commutativity
+  wedge_anticomm : ∀ (p q : Nat) (a : Ω p) (b : Ω q),
+    HEq (wedge p q a b)
+      (if p * q % 2 = 0 then wedge q p b a
+       else neg (q + p) (wedge q p b a))
+  -- Graded Leibniz rule
+  d_wedge_leibniz : ∀ (p q : Nat) (a : Ω p) (b : Ω q), ...
+  ...
+\end{leancode}
+
+The use of \ilean{HEq} (heterogeneous equality) for graded commutativity and
+the Leibniz rule deserves comment.  Since $p + q$ and $q + p$ are
+propositionally but not definitionally equal as natural numbers in Lean,
+forms in $\Omega^{p+q}$ and $\Omega^{q+p}$ inhabit different types.
+The \ilean{HEq} constructor bridges this gap without collapsing the
+type distinction.
+
+%% ====================================================================
+\section{The Exterior Derivative}
+\label{sec:exterior-derivative}
+\index{exterior derivative}
+
+The exterior derivative $d : \Omega^k \to \Omega^{k+1}$ is the fundamental
+differential operator on forms.  Its defining properties are:
+
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{$R$-linearity:} $d(\alpha + \beta) = d\alpha + d\beta$ and
+        $d(r\alpha) = r \cdot d\alpha$.
+  \item \textbf{Nilpotency:} $d \circ d = 0$.
+  \item \textbf{Graded Leibniz rule:}
+        $d(\alpha \wedge \beta) = d\alpha \wedge \beta + (-1)^p \alpha \wedge d\beta$.
+\end{enumerate}
+
+\begin{theorem}[$d^2 = 0$]
+\label{thm:d-squared}
+\index{exterior derivative!nilpotency}
+For any form $\alpha \in \Omega^k$, we have $d(d\alpha) = 0$.
+\end{theorem}
+
+This is an axiom of the \ilean{DifferentialForms} class:
+\begin{leancode}
+d_squared : ∀ (k : Nat) (a : Ω k),
+  d (k+1) (d k a) = zero (k+2)
+\end{leancode}
+
+From the axioms, several consequences are derived by pure algebraic
+computation:
+
+\begin{leancode}
+-- d sends zero to zero
+theorem d_zero (k : Nat) :
+    d k (zero k : Ω k) = zero (k + 1) := by
+  apply right_cancel (k+1) (d k (zero k))
+  rw [← d_add, zero_add, zero_add]
+
+-- d commutes with negation
+theorem d_neg (k : Nat) (omega : Ω k) :
+    d k (neg k omega) = neg (k + 1) (d k omega) := by
+  apply right_cancel (k + 1) (d k omega)
+  rw [add_left_neg, ← d_add, add_left_neg, d_zero]
+\end{leancode}
+
+The proof of \ilean{d\_zero} is characteristic of the formalization style:
+$d(0) + d(0) = d(0 + 0) = d(0)$, so $d(0) = 0$ by cancellation.  As Euler
+would have it: ``All operations of analysis should be reduced to calculations.''
+
+%% ====================================================================
+\section{Closed and Exact Forms}
+\label{sec:closed-exact}
+\index{closed form}\index{exact form}
+
+\begin{definition}[Closed and Exact Forms]
+\label{def:closed-exact}
+A form $\omega \in \Omega^k$ is \emph{closed} if $d\omega = 0$.
+A form $\omega \in \Omega^{k+1}$ is \emph{exact} if $\omega = d\eta$
+for some $\eta \in \Omega^k$.
+\end{definition}
+
+\begin{leancode}
+def IsClosed (k : Nat) (omega : Ω k) : Prop :=
+  d k omega = zero (k + 1)
+
+def IsExact (k : Nat) (omega : Ω (k + 1)) : Prop :=
+  ∃ (eta : Ω k), d k eta = omega
+\end{leancode}
+
+\begin{theorem}[Exact Implies Closed]
+\label{thm:exact-is-closed}
+\index{exact form!is closed}
+Every exact form is closed.
+\end{theorem}
+
+\begin{proof}
+If $\omega = d\eta$, then $d\omega = d(d\eta) = 0$ by $d^2 = 0$.
+\end{proof}
+
+\begin{leancode}
+theorem exact_is_closed (k : Nat) (omega : Ω (k + 1))
+    (eta : Ω k) (h : d k eta = omega) :
+    IsClosed (k + 1) omega := by
+  unfold IsClosed; rw [← h]
+  exact d_squared k eta
+\end{leancode}
+
+The converse --- the Poincar\'{e} lemma, that every closed form is exact on
+contractible domains --- is treated in Chapter~\ref{ch:derham}.
+
+The formalization provides algebraic structures on closed and exact forms:
+
+\begin{leancode}
+structure ClosedForm (R : Type u) (Ω : Nat → Type u)
+    [CommutativeRing R] [DifferentialForms R Ω] (k : Nat) where
+  representative : Ω k
+  is_closed : IsClosed k representative
+
+structure ExactForm (R : Type u) (Ω : Nat → Type u)
+    [CommutativeRing R] [DifferentialForms R Ω] (k : Nat) where
+  representative : Ω (k + 1)
+  primitive : Ω k
+  is_exact : d k primitive = representative
+\end{leancode}
+
+The wedge product of two closed forms is closed, by the graded Leibniz rule:
+
+\begin{leancode}
+theorem wedge_closed (p q : Nat) (a : Ω p) (b : Ω q)
+    (ha : IsClosed p a) (hb : IsClosed q b) :
+    IsClosed (p + q) (wedge p q a b) := by
+  exact d_wedge_closed p q a b ha hb
+\end{leancode}
+
+%% ====================================================================
+\section{Interior Product and Cartan's Formula}
+\label{sec:interior-product}
+\index{interior product}\index{Cartan's magic formula}
+
+\begin{definition}[Interior Product]
+\label{def:interior-product}
+The \emph{interior product} (contraction) $\iota_X : \Omega^{k+1} \to \Omega^k$
+contracts a form with a vector field $X$.  It satisfies $\iota_X^2 = 0$.
+\end{definition}
+
+\begin{leancode}
+class InteriorProduct (R : Type u) (Ω : Nat → Type u)
+    [CommutativeRing R] [DifferentialForms R Ω] where
+  iota : ∀ (k : Nat), Ω (k + 1) → Ω k
+  iota_add : ∀ (k : Nat) (a b : Ω (k + 1)), ...
+  iota_squared : ∀ (k : Nat) (a : Ω (k + 2)),
+    iota k (iota (k + 1) a) = zero k
+  iota_zero : ∀ (k : Nat), iota k (zero (k + 1)) = zero k
+\end{leancode}
+
+\begin{definition}[Lie Derivative on Forms]
+\label{def:lie-derivative-forms}
+\index{Lie derivative!on forms}
+The \emph{Lie derivative} $\mathcal{L}_X$ on forms is defined by
+\textbf{Cartan's magic formula}:
+\[
+  \mathcal{L}_X = d \circ \iota_X + \iota_X \circ d.
+\]
+\end{definition}
+
+\begin{leancode}
+class LieDerivativeOnForms (R : Type u) (Ω : Nat → Type u)
+    [CommutativeRing R] [DifferentialForms R Ω]
+    [InteriorProduct R Ω] where
+  lieD : ∀ (k : Nat), Ω k → Ω k
+  cartan_formula : ∀ (k : Nat) (omega : Ω (k + 1)),
+    lieD (k + 1) omega =
+    add (k + 1) (d k (iota k omega))
+                (iota (k + 1) (d (k + 1) omega))
+  lieD_commutes_d : ∀ (k : Nat) (omega : Ω k),
+    d k (lieD k omega) = lieD (k + 1) (d k omega)
+\end{leancode}
+
+The formula $\mathcal{L}_X = d\iota_X + \iota_X d$ is the bridge between the
+exterior calculus and symmetries.  In physics, it connects conservation laws
+(Noether's theorem) to the exterior derivative structure.
+
+%% ====================================================================
+\section{The Graded Structure}
+\label{sec:graded-structure}
+\index{graded abelian group}
+
+The formalization extracts a \ilean{GradedAddCommGroup} structure from
+the differential forms data, providing a uniform algebraic framework:
+
+\begin{leancode}
+def differentialFormsToGradedAddCommGroup (R : Type u)
+    (Ω : Nat → Type u)
+    [CommutativeRing R] [DifferentialForms R Ω] :
+    GradedAddCommGroup Ω where
+  add := DifferentialForms.add (R := R)
+  zero := DifferentialForms.zero (R := R)
+  neg := DifferentialForms.neg (R := R)
+  ...
+\end{leancode}
+
+This graded abelian group structure is reused by the cohomology machinery in
+Chapters~\ref{ch:algtop} and~\ref{ch:derham}, where the de Rham cochain
+complex $(\Omega^*, d)$ is recognized as a cochain complex whose cohomology
+is the de Rham cohomology $H^k_{\mathrm{dR}}(M)$.
+
+%% ====================================================================
+\subsection*{Historical Remarks}
+\index{differential forms!history}
+
+The exterior calculus was developed by \'{E}lie Cartan in the 1890s--1920s,
+building on Grassmann's \textit{Ausdehnungslehre} (1862).  The identity
+$d^2 = 0$ was implicit in Poincar\'{e}'s work on multiply connected domains
+(1895) and made explicit by Cartan.  Wheeler elevated it to a guiding
+principle of physics: the Bianchi identity (consistency of Einstein's
+equations), charge conservation, and the structure of gauge theories all
+follow from this single algebraic fact.
+
+The axiomatic approach taken here --- defining differential forms via
+their algebraic properties rather than constructing them from tensor
+products --- echoes Grothendieck's philosophy in algebraic geometry,
+where sheaf cohomology is defined abstractly before any specific
+resolution is chosen.  The use of \ilean{HEq} for graded commutativity
+is a technical necessity of dependent type theory that has no counterpart
+in classical mathematics, where $p + q = q + p$ is silently applied.

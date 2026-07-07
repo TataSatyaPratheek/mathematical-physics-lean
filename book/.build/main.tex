@@ -1,0 +1,88 @@
+\documentclass[11pt,a4paper,twoside,openright]{book}
+
+%%% Load preamble (packages, theorem envs, commands)
+\input{preamble}
+
+%%% Load Lean 4 listing style
+\input{leanstyle}
+
+%%% ---------------------------------------------------------------
+\begin{document}
+
+%%% Title page
+\input{frontmatter/titlepage}
+
+%%% Front matter
+\frontmatter
+\input{notation}
+\tableofcontents
+
+\input{frontmatter/preface}
+\input{frontmatter/introduction}
+
+%%% Main matter
+\mainmatter
+
+%%% Part I: Algebraic Foundations
+\part{Algebraic Foundations}\label{part:algebra}
+\input{chapters/ch01-groups}
+\input{chapters/ch02-rings}
+\input{chapters/ch03-modules}
+\input{chapters/ch04-lie}
+\input{chapters/ch05-clifford}
+
+%%% Part II: Topology and Geometry
+\part{Topology and Geometry}\label{part:geometry}
+\input{chapters/ch06-topology}
+\input{chapters/ch07-manifolds}
+\input{chapters/ch08-forms}
+\input{chapters/ch09-bundles}
+\input{chapters/ch10-algtop}
+\input{chapters/ch11-derham}
+\input{chapters/ch12-chernweil}
+
+%%% Part III: Special Relativity in n Dimensions
+\part{Special Relativity in $n$ Dimensions}\label{part:sr}
+\input{chapters/ch13-minkowski}
+\input{chapters/ch14-lorentz}
+\input{chapters/ch15-sr}
+
+%%% Part IV: General Relativity in n Dimensions
+\part{General Relativity in $n$ Dimensions}\label{part:gr}
+\input{chapters/ch16-pseudoriemannian}
+\input{chapters/ch17-curvature}
+\input{chapters/ch18-einstein}
+\input{chapters/ch19-dimension}
+\input{chapters/ch20-geodesics}
+\input{chapters/ch21-schwarzschild}
+\input{chapters/ch22-cosmology}
+\input{chapters/ch23-causal}
+\input{chapters/ch24-singularity}
+\input{chapters/ch25-blackhole}
+
+%%% Part V: Advanced Topics
+\part{Advanced Topics}\label{part:advanced}
+\input{chapters/ch26-gaugetheory}
+\input{chapters/ch27-noether}
+\input{chapters/ch28-einsteinHilbert}
+\input{chapters/ch29-adm}
+\input{chapters/ch30-advanced}
+
+%%% Back matter
+\backmatter
+
+%%% Appendices
+\appendix
+\input{appendices/appA-lean4}
+\input{appendices/appB-notation}
+\input{appendices/appC-dependencies}
+\input{appendices/appD-statistics}
+\input{appendices/appE-critiques}
+
+%%% Bibliography
+\printbibliography[heading=bibintoc]
+
+%%% Index
+\printindex
+
+\end{document}

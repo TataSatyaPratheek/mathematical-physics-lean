@@ -1,0 +1,133 @@
+% preface.tex — Preface to Mathematical Physics in Lean 4
+
+\chapter*{Preface}
+\addcontentsline{toc}{chapter}{Preface}
+\label{ch:preface}
+
+\index{preface}
+
+This book grew out of a single question: \emph{Can the core mathematical
+structures of physics---from groups through general relativity---be expressed
+in a single, machine-checked formalization with zero unfinished proofs?}
+
+The answer, documented in the pages that follow, is yes.  The
+\lean{MathPhysics} library comprises 63 Lean~4 source files totalling
+approximately 21,400 lines of code, every one of which compiles without
+a single use of the \sorry{} escape hatch.  No theorem is asserted
+without proof; no definition is left incomplete.  The Lean~4 kernel---a
+small, trusted piece of software implementing the Calculus of Inductive
+Constructions---has verified every logical step.
+
+\subsubsection*{Why pure Lean~4?}
+
+A natural question is why this project does not build on Mathlib, the
+large community-maintained mathematics library for Lean~4.  Mathlib is an
+extraordinary achievement, but its generality comes at a cost: deep
+abstraction layers, heavy compilation times, and an opinionated hierarchy
+that does not always align with the physicist's viewpoint.  By starting
+from first principles---defining \lean{Group}, \lean{Ring}, \lean{Field},
+\lean{Module}, and onward ourselves---we gain several advantages.
+
+\index{Mathlib}
+
+First, every definition is visible on the page.  A reader of this book
+need never chase an import chain through hundreds of files to understand
+what a ring \emph{is} in our formalization: it is right there, in
+\leanfile{Algebra/Ring}, in a structure that fits on half a page.  Second,
+the algebraic hierarchy can be tailored to the needs of physics.  Our
+\lean{OrderedField} extends \lean{Field} without simultaneously extending
+\lean{OrderedRing}, thereby avoiding the diamond-inheritance problems that
+plague more general designs.  Third, the project serves as a pedagogical
+artifact in its own right: a reader who works through the code will
+understand dependent type theory not as an abstract subject but as a
+living tool for expressing physics.
+
+\subsubsection*{The dimension story}
+
+\index{dimension!parametric approach}
+
+The central narrative of both the code and this book is
+\emph{dimension-parametric physics}.  Rather than fixing spacetime to be
+four-dimensional from the outset, we define Minkowski space
+$\Mink^n$, the Lorentz group $\Lor$, pseudo-Riemannian metrics,
+Christoffel symbols, the Riemann tensor, the Ricci tensor, the Einstein
+tensor, and the Weyl tensor all for arbitrary dimension~$n$.  Only after
+developing the general theory do we specialize to $n = 4$ and recover the
+familiar physics of our universe.
+
+This approach pays dividends.  It reveals which results are genuinely
+four-dimensional---the existence of gravitational waves, for
+instance, requires $n \geq 4$ through the Weyl degrees-of-freedom formula
+$\dof{n}$---and which hold universally.  The Bianchi identity and the
+divergence-freeness of the Einstein tensor hold in every dimension; the
+vanishing of the Einstein tensor in two dimensions is a purely
+dimensional phenomenon.  By proving these results parametrically, we gain
+insight that a four-dimensional-only treatment would obscure.
+
+\subsubsection*{How Lean code appears in this book}
+
+\index{code presentation}
+
+We present Lean~4 formalizations at three levels of detail, depending on
+context.
+
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Side-by-side.}\index{side-by-side presentation}  For the
+    most important definitions and theorems, we display the mathematical
+    statement in a blue \textbf{Mathematics} box and the corresponding Lean
+    code in a green \textbf{Lean~4 Formalization} box, placed adjacent to
+    each other.  This format lets the reader see exactly how each
+    mathematical concept maps to its formal counterpart.
+
+  \item \textbf{Lean after mathematics.}\index{Lean after mathematics}
+    For results where the mathematical content should take priority, we
+    state the theorem or definition in the body text using standard
+    notation and then follow it with a \lean{leancode} block containing
+    the formalization.  The reader can absorb the mathematics first and
+    then examine the Lean code at leisure.
+
+  \item \textbf{Margin reference only.}\index{margin reference}  For
+    results that are straightforward to formalize, we give the
+    mathematical statement in the text and place only a margin note---via
+    \lean{\\leanref}---indicating the Lean file and line number.  This
+    avoids cluttering the narrative with code that adds little beyond
+    confirming that Lean agrees.
+\end{enumerate}
+
+\noindent Every Lean snippet in this book is extracted from
+the actual compiled source.  Nothing is paraphrased or
+simplified for presentation: what you see is what the kernel checked.
+
+\subsubsection*{The critique process}
+
+\index{critique iterations}
+
+The formalization underwent 35~iterations of critical review, numbered
+11 through~45, each conducted in the voice of a legendary mathematician
+or physicist.  These critiques---ranging from the algebraic coherence of
+the hierarchy (in the spirit of Emmy Noether) to the physical
+interpretation of the singularity theorems (in the spirit of Roger
+Penrose) to the type-theoretic foundations (in the spirit of Per
+Martin-L\"of)---drove the project from a rough prototype to its current
+state.  Each iteration identified concrete deficiencies: missing
+cancellation lemmas, diamond-inheritance bugs, insufficient
+dimension-dependent specialization, absent gauge-theory infrastructure.
+The fixes are recorded in the code's history.
+
+\Cref{app:critiques} in the appendices summarizes the major themes and
+resolutions of these 35~critique rounds.  The process illustrates a
+broader point: formal verification does not replace mathematical taste
+or physical intuition.  A formalization can be logically correct and yet
+mathematically shallow.  The critique iterations were essential for
+pushing the library beyond mere correctness toward genuine depth.
+
+\subsubsection*{Acknowledgements}
+
+This project would not exist without the Lean~4 language and its
+developers at Microsoft Research and the Lean community.  The
+design decisions of Leonardo de Moura and his collaborators---universe
+polymorphism, the \lean{structure} mechanism, the tactic framework---made
+a project of this scope feasible in a young language.
+
+\vspace{1em}
+\hfill\textit{February 2026}

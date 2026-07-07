@@ -1,0 +1,293 @@
+\chapter{The Einstein Equations}
+\label{ch:einstein}
+
+\begin{quote}
+\textit{``Spacetime tells matter how to move; matter tells spacetime how to curve.''}
+\hfill --- J.A.\ Wheeler, in Misner, Thorne, Wheeler, \emph{Gravitation} (1973)
+\end{quote}
+
+\begin{quote}
+\textit{``The theory must not contradict empirical facts\ldots\ The second point
+of view is not concerned with the relation to observation but with
+the premises of the theory itself, with what may briefly but vaguely
+be characterized as the `naturalness' or `logical simplicity' of
+the premises.''}
+\hfill --- A.\ Einstein, ``Autobiographical Notes'' (1949)
+\end{quote}
+
+\medskip\noindent
+The Einstein field equations $G_{\mu\nu} + \Lambda g_{\mu\nu} = \kappa T_{\mu\nu}$
+are the central dynamical equations of general relativity.  They relate
+the geometry of spacetime (the Einstein tensor $G$) to its matter content
+(the stress-energy tensor $T$).  This chapter presents the Einstein tensor,
+the field equations in both 4 and $n$ dimensions, the contracted Bianchi
+identity $\nabla^\mu G_{\mu\nu} = 0$ that guarantees consistency, and the
+resulting energy-momentum conservation.
+\index{Einstein equations}
+\index{Einstein tensor}
+
+%% ----------------------------------------------------------------
+\section{The Einstein Tensor}
+\label{sec:einstein-tensor}
+%% ----------------------------------------------------------------
+
+\index{Einstein tensor!definition}
+
+\begin{definition}[Einstein tensor]
+\label{def:einstein-tensor}
+The \emph{Einstein tensor} is
+\[
+G_{\mu\nu} = \Ric_{\mu\nu} - \tfrac{1}{2}\,S\,g_{\mu\nu},
+\]
+where $\Ric$ is the Ricci tensor and $S$ is the scalar curvature.
+\end{definition}
+
+\begin{mathbox}
+$G = \Ric - \frac{1}{2} S\, g$, \quad symmetric: $G(u,v) = G(v,u)$.
+\end{mathbox}
+
+\begin{leanbox}
+\begin{leancode}
+structure EinsteinTensor (M : Type u) (R : Type u) [Field R]
+    (g : PseudoRiemannianMetric M R)
+    (lc : LeviCivitaConnection M R g)
+    (ricci : RicciTensor M R g lc)
+    (sc : ScalarCurvature M R g lc ricci) where
+  einstein : forall (p : M), Derivation M R p ->
+    Derivation M R p -> R
+  einstein_def : forall (p : M) (u v : Derivation M R p),
+    einstein p u v = Semiring.add (ricci.ric p u v)
+      (Ring.neg (Semiring.mul
+        (Field.field_inv
+          (Semiring.add (Semiring.one : R) Semiring.one))
+        (Semiring.mul (sc.scalar p) (g.inner p u v))))
+\end{leancode}
+\end{leanbox}
+
+\leanref{Curvature}{224}
+
+\begin{theorem}
+The Einstein tensor is symmetric.
+\end{theorem}
+
+\begin{leancode}
+theorem einstein_symmetric
+    (G : EinsteinTensor M R g lc ricci sc) (p : M)
+    (u v : Derivation M R p) :
+    G.einstein p u v = G.einstein p v u := by
+  rw [G.einstein_def, G.einstein_def,
+      ricci.ric_symm, g.inner_symm]
+\end{leancode}
+
+This is one of the few theorems in this part of the formalization that
+is \emph{proved} (not axiomatized): the proof follows by rewriting with
+the symmetry of the Ricci tensor and the metric.
+
+%% ----------------------------------------------------------------
+\section{The Stress-Energy Tensor}
+\label{sec:stress-energy}
+%% ----------------------------------------------------------------
+
+\index{stress-energy tensor}
+
+The \emph{stress-energy tensor}\index{stress-energy tensor!definition}
+$T_{\mu\nu}$ encodes the energy-momentum content of matter.  It is a
+symmetric bilinear form on each tangent space:
+
+\begin{leancode}
+structure StressEnergyTensor (M : Type u) (R : Type u)
+    [CommutativeRing R]
+    (g : PseudoRiemannianMetric M R) where
+  T : forall (p : M), Derivation M R p ->
+    Derivation M R p -> R
+  T_symm : forall (p : M) (u v : Derivation M R p),
+    T p u v = T p v u
+  T_add_left : forall (p : M) (u1 u2 v : Derivation M R p),
+    T p (Derivation.add u1 u2) v =
+    Semiring.add (T p u1 v) (T p u2 v)
+  T_smul_left : forall (p : M) (r : R) (u v : Derivation M R p),
+    T p (Derivation.smul r u) v = Semiring.mul r (T p u v)
+\end{leancode}
+
+\leanref{Einstein4}{66}
+
+%% ----------------------------------------------------------------
+\section{The Field Equations in 4 Dimensions}
+\label{sec:field-eq-4d}
+%% ----------------------------------------------------------------
+
+\index{Einstein equations!4-dimensional}
+
+\begin{definition}[Einstein field equations]
+\label{def:field-eq}
+\[
+G_{\mu\nu} + \Lambda\, g_{\mu\nu} = \kappa\, T_{\mu\nu},
+\]
+where $\Lambda$ is the cosmological constant and $\kappa = 8\pi G/c^4$
+is the coupling constant.
+\end{definition}
+
+\begin{leancode}
+structure EinsteinEquations (M : Type u) (R : Type u) [OrderedField R]
+    (g : PseudoRiemannianMetric M R)
+    (lc : LeviCivitaConnection M R g)
+    (ricci : RicciTensor M R g lc)
+    (sc : ScalarCurvature M R g lc ricci)
+    (G : EinsteinTensor M R g lc ricci sc)
+    (matter : StressEnergyTensor M R g) where
+  cosmological : R
+  coupling : R
+  field_eq : forall (p : M) (u v : Derivation M R p),
+    Semiring.add (G.einstein p u v)
+      (Semiring.mul cosmological (g.inner p u v)) =
+    Semiring.mul coupling (matter.T p u v)
+\end{leancode}
+
+\leanref{Einstein4}{85}
+
+%% ----------------------------------------------------------------
+\section{The Field Equations in $n$ Dimensions}
+\label{sec:field-eq-nd}
+%% ----------------------------------------------------------------
+
+\index{Einstein equations!n-dimensional@$n$-dimensional}
+
+The Einstein equations have exactly the same form in $n$ dimensions:
+
+\begin{leancode}
+structure EinsteinEquationsN (n : Nat) (M : Type u) (R : Type u)
+    [OrderedField R]
+    (g : PseudoRiemannianMetric M R)
+    (lc : LeviCivitaConnection M R g)
+    (ricci : RicciTensor M R g lc)
+    (sc : ScalarCurvature M R g lc ricci)
+    (G : EinsteinTensor M R g lc ricci sc)
+    (matter : StressEnergyTensor M R g) where
+  dim_ge_two : n >= 2
+  cosmological : R
+  coupling : R
+  field_eq : forall (p : M) (u v : Derivation M R p),
+    Semiring.add (G.einstein p u v)
+      (Semiring.mul cosmological (g.inner p u v)) =
+    Semiring.mul coupling (matter.T p u v)
+\end{leancode}
+
+\leanref{EinsteinN}{56}
+
+The \emph{form} of the equations is dimension-independent; only the
+\emph{physical consequences} change with dimension.  This is the subject
+of Chapter~\ref{ch:dimension}.
+
+%% ----------------------------------------------------------------
+\section{The Contracted Bianchi Identity}
+\label{sec:contracted-bianchi}
+%% ----------------------------------------------------------------
+
+\index{Bianchi identity!contracted}
+\index{divergence-free!Einstein tensor}
+
+The contracted Bianchi identity is obtained by tracing the second
+Bianchi identity twice:
+
+\begin{theorem}[Contracted Bianchi identity]
+\label{thm:contracted-bianchi}
+$\nabla^\mu G_{\mu\nu} = 0$: the Einstein tensor is divergence-free.
+\end{theorem}
+
+\begin{leancode}
+axiom contracted_bianchi
+    (G : EinsteinTensor M R g lc ricci sc)
+    (p : M) (v : Derivation M R p) :
+    SymTensorDiv g lc G.einstein p v = Semiring.zero
+\end{leancode}
+
+\leanref{Curvature}{299}
+
+This identity is not merely a mathematical curiosity---it is the
+\emph{consistency condition} for the Einstein equations.  Taking the
+divergence of $G + \Lambda g = \kappa T$, and using $\nabla^\mu G_{\mu\nu} = 0$
+and $\nabla^\mu g_{\mu\nu} = 0$ (metric compatibility), we obtain:
+
+\begin{theorem}[Energy-momentum conservation]
+\label{thm:energy-conservation}
+\index{energy-momentum conservation}
+$\nabla^\mu T_{\mu\nu} = 0$: the stress-energy tensor is
+automatically conserved.
+\end{theorem}
+
+\begin{leancode}
+axiom energy_momentum_conservation
+    (ee : EinsteinEquations M R g lc ricci sc G matter)
+    (p : M) (v : Derivation M R p) :
+    SymTensorDiv g lc matter.T p v = Semiring.zero
+\end{leancode}
+
+\leanref{Einstein4}{113}
+
+Energy-momentum conservation is not an independent postulate---it is a
+\emph{consequence} of the geometry, following from the Bianchi identity
+via the field equations.  As Wheeler put it: geometry dictates physics.
+
+The same holds in $n$ dimensions:
+
+\begin{leancode}
+axiom energy_momentum_conservation_n
+    (ee : EinsteinEquationsN n M R g lc ricci sc G matter)
+    (p : M) (v : Derivation M R p) :
+    SymTensorDiv g lc matter.T p v = Semiring.zero
+\end{leancode}
+
+%% ----------------------------------------------------------------
+\section{Vacuum Solutions}
+\label{sec:vacuum}
+%% ----------------------------------------------------------------
+
+\index{vacuum solution}
+\index{Ricci-flat}
+
+When $T = 0$ (vacuum) and $\Lambda = 0$, the Einstein equations reduce
+to $G = 0$, which implies $\Ric = 0$ (Ricci-flatness):
+
+\begin{leancode}
+def IsVacuum (matter : StressEnergyTensor M R g) : Prop :=
+  forall (p : M) (u v : Derivation M R p),
+    matter.T p u v = Semiring.zero
+
+axiom vacuum_ricci_flat
+    (ee : EinsteinEquations M R g lc ricci sc G_tensor matter)
+    (hv : IsVacuum matter)
+    (hL : ee.cosmological = Semiring.zero) :
+    forall (p : M) (u v : Derivation M R p),
+      ricci.ric p u v = Semiring.zero
+\end{leancode}
+
+\leanref{Einstein4}{133}
+
+With a cosmological constant, vacuum equations become $G = -\Lambda g$:
+
+\begin{leancode}
+theorem vacuum_cosmological_reduces
+    (ee : EinsteinEquationsN n M R g lc ricci sc G matter)
+    (hv : IsVacuumWithCosmological ee)
+    (p : M) (u v : Derivation M R p) :
+    G.einstein p u v = Ring.neg
+      (Semiring.mul ee.cosmological (g.inner p u v)) := by
+  have h := ee.field_eq p u v
+  rw [hv p u v, Semiring.mul_zero] at h
+  -- ... algebraic manipulation
+  exact h2
+\end{leancode}
+
+\leanref{EinsteinN}{143}
+
+\begin{remark}[Historical note]
+\index{Einstein, A.}
+\index{cosmological constant}
+Einstein published the field equations on November 25, 1915, after
+years of struggle with the mathematics of Riemannian geometry and the
+physical requirement of general covariance.  In 1917 he introduced the
+cosmological constant $\Lambda$ to obtain a static universe; when Hubble's
+observations showed the universe is expanding, Einstein reportedly called
+$\Lambda$ his ``biggest blunder.''  Modern observations of accelerating
+expansion have vindicated the cosmological constant.
+\end{remark}

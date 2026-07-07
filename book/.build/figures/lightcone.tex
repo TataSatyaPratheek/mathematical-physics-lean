@@ -1,0 +1,134 @@
+% Light cone in 2+1 dimensional Minkowski space
+% Requires: \usetikzlibrary{arrows.meta, calc, positioning, decorations.pathmorphing, 3d}
+% Include with: \input{figures/lightcone.tex}
+
+\begin{tikzpicture}[
+    >=Stealth,
+    scale=1.0,
+    % 3D-ish projection
+    x={(-0.35cm,-0.25cm)},
+    y={(1cm,0cm)},
+    z={(0cm,1cm)},
+  ]
+
+  % ── Parameters ──
+  \def\coneH{3.2}     % half-height of cone (time extent)
+  \def\coneR{2.4}     % radius of cone at top/bottom
+  \def\axisLen{3.0}   % spatial axis length
+
+  % ── Coordinate axes ──
+  \draw[->, thick, black!60] (0,0,0) -- (\axisLen,0,0)
+    node[below left, font=\small] {$x$};
+  \draw[->, thick, black!60] (0,0,0) -- (0,\axisLen,0)
+    node[right, font=\small] {$y$};
+  \draw[->, thick, black!60] (0,0,-\coneH-0.5) -- (0,0,\coneH+0.8)
+    node[above, font=\small] {$t$};
+
+  % ── Past light cone (lower cone) ──
+  % Ellipse at bottom
+  \begin{scope}[canvas is xy plane at z=-\coneH]
+    \draw[thick, Goldenrod!80!black, dashed]
+      (0,0) ellipse ({\coneR} and {\coneR*0.65});
+  \end{scope}
+
+  % Cone surface -- past (filled)
+  \fill[Goldenrod!25, opacity=0.4]
+    (0,0,0) -- (-\coneR,0,-\coneH)
+    arc[x={(-0.35cm,-0.25cm)}, y={(1cm,0cm)},
+        start angle=180, end angle=360,
+        x radius=\coneR, y radius={\coneR*0.65}]
+    -- cycle;
+  \fill[Goldenrod!35, opacity=0.35]
+    (0,0,0) -- (-\coneR,0,-\coneH)
+    arc[x={(-0.35cm,-0.25cm)}, y={(1cm,0cm)},
+        start angle=180, end angle=0,
+        x radius=\coneR, y radius={\coneR*0.65}]
+    -- cycle;
+
+  % Cone edges -- past
+  \draw[thick, Goldenrod!80!black] (0,0,0) -- (\coneR,0,-\coneH);
+  \draw[thick, Goldenrod!80!black] (0,0,0) -- (-\coneR,0,-\coneH);
+  \draw[thick, Goldenrod!80!black] (0,0,0) -- (0,\coneR,-\coneH);
+  \draw[thick, Goldenrod!80!black] (0,0,0) -- (0,-\coneR,-\coneH);
+
+  % ── Future light cone (upper cone) ──
+  % Ellipse at top
+  \begin{scope}[canvas is xy plane at z=\coneH]
+    \draw[thick, Goldenrod!80!black, dashed]
+      (0,0) ellipse ({\coneR} and {\coneR*0.65});
+  \end{scope}
+
+  % Cone surface -- future (filled)
+  \fill[Goldenrod!25, opacity=0.4]
+    (0,0,0) -- (-\coneR,0,\coneH)
+    arc[x={(-0.35cm,-0.25cm)}, y={(1cm,0cm)},
+        start angle=180, end angle=360,
+        x radius=\coneR, y radius={\coneR*0.65}]
+    -- cycle;
+  \fill[Goldenrod!35, opacity=0.35]
+    (0,0,0) -- (-\coneR,0,\coneH)
+    arc[x={(-0.35cm,-0.25cm)}, y={(1cm,0cm)},
+        start angle=180, end angle=0,
+        x radius=\coneR, y radius={\coneR*0.65}]
+    -- cycle;
+
+  % Timelike interior shading (future) -- small inner ellipse
+  \begin{scope}[canvas is xy plane at z={\coneH*0.5}]
+    \fill[CornflowerBlue!20, opacity=0.5]
+      (0,0) ellipse ({\coneR*0.45} and {\coneR*0.45*0.65});
+  \end{scope}
+
+  % Timelike interior shading (past) -- small inner ellipse
+  \begin{scope}[canvas is xy plane at z={-\coneH*0.5}]
+    \fill[CornflowerBlue!20, opacity=0.5]
+      (0,0) ellipse ({\coneR*0.45} and {\coneR*0.45*0.65});
+  \end{scope}
+
+  % Cone edges -- future
+  \draw[thick, Goldenrod!80!black] (0,0,0) -- (\coneR,0,\coneH);
+  \draw[thick, Goldenrod!80!black] (0,0,0) -- (-\coneR,0,\coneH);
+  \draw[thick, Goldenrod!80!black] (0,0,0) -- (0,\coneR,\coneH);
+  \draw[thick, Goldenrod!80!black] (0,0,0) -- (0,-\coneR,\coneH);
+
+  % ── Timelike worldline (curved path inside future cone) ──
+  \draw[very thick, CornflowerBlue!80!black,
+        decorate, decoration={snake, amplitude=1.2pt, segment length=8pt}]
+    (0,0,0) .. controls (0.3,0.5,1.0) and (-0.2,0.3,2.0) .. (0.1,0.4,\coneH-0.3)
+    node[right, font=\small, text=CornflowerBlue!80!black] {worldline};
+
+  % ── Origin marker ──
+  \fill[black] (0,0,0) circle (2pt);
+  \node[below right, font=\small] at (0.15,0.15,0) {$O$};
+
+  % ── Region labels ──
+  % Future
+  \node[font=\small\bfseries, text=CornflowerBlue!70!black]
+    at (-0.8,-1.2,\coneH*0.55) {Timelike};
+  \node[font=\scriptsize, text=CornflowerBlue!60!black]
+    at (-0.8,-1.2,\coneH*0.55-0.45) {(future)};
+
+  % Past
+  \node[font=\small\bfseries, text=CornflowerBlue!70!black]
+    at (-0.8,-1.2,-\coneH*0.55) {Timelike};
+  \node[font=\scriptsize, text=CornflowerBlue!60!black]
+    at (-0.8,-1.2,-\coneH*0.55-0.45) {(past)};
+
+  % Null / light cone surface
+  \node[font=\small\bfseries, text=Goldenrod!80!black,
+        rotate=52]
+    at ($(0,0,0)!0.6!(\coneR,0,\coneH) + (0.15,-0.3,0)$) {Null};
+
+  % Spacelike
+  \node[font=\small\bfseries, text=BrickRed!70!black]
+    at (2.0,1.8,0) {Spacelike};
+
+  % ── Annotations ──
+  % ds^2 labels
+  \node[font=\scriptsize, text=CornflowerBlue!60!black, align=center]
+    at (-2.2,-0.8,\coneH*0.3) {$\mathrm{d}s^2 < 0$};
+  \node[font=\scriptsize, text=Goldenrod!70!black, align=center]
+    at (1.6,0.3,\coneH*0.82) {$\mathrm{d}s^2 = 0$};
+  \node[font=\scriptsize, text=BrickRed!60!black, align=center]
+    at (2.0,1.8,-0.5) {$\mathrm{d}s^2 > 0$};
+
+\end{tikzpicture}

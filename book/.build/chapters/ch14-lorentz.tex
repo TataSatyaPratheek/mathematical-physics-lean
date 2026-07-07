@@ -1,0 +1,791 @@
+% ch14-lorentz.tex — The Lorentz Group
+% Part III: Special Relativity in n Dimensions
+
+\chapter{The Lorentz Group}
+\label{ch:lorentz}
+
+\index{Lorentz group}
+\index{symmetry group}
+
+\begin{quote}
+\textit{``Symmetry, as wide or narrow as you may define its meaning, is one
+idea by which man through the ages has tried to comprehend and create order,
+beauty, and perfection.''}
+\hfill--- Hermann Weyl, \textit{Symmetry} (1952)
+\end{quote}
+
+\medskip
+\noindent
+The Lorentz group $\mathrm{O}(1,n-1)$ is the group of linear transformations
+preserving the Minkowski metric.  It is the symmetry group of special
+relativity: it encodes the equivalence of all inertial reference frames.
+In this chapter, we develop the Lorentz group in $n$ dimensions, prove
+it is indeed a group, classify its elements into four connected components
+via the determinant and the sign of the time-time entry, and construct
+the Poincar\'e group as a semidirect product.
+
+The central narrative remains dimension-independence.  The Lorentz group
+$\mathrm{O}(1,n-1)$ is defined by the same algebraic condition for any $n$,
+its group structure is proved uniformly, and the classification into
+proper/improper and orthochronous/non-orthochronous components follows
+from universal algebraic arguments.  The physically relevant case $n = 4$
+is an instance, not a special construction.
+
+
+%% ===================================================================
+\section{Lorentz Transformations}
+\label{sec:lorentz-transformations}
+\index{Lorentz transformation}
+\index{LorentzTransformationN@\texttt{LorentzTransformationN}}
+
+\begin{definition}[Lorentz transformation]
+\label{def:lorentz-transformation}
+An $n$-dimensional \emph{Lorentz transformation} is an $n \times n$ matrix
+$\Lambda$ over $F$ that preserves the Minkowski metric:
+\[
+  \eta(\Lambda v, \Lambda w) = \eta(v, w)
+  \qquad \text{for all } v, w \in \Mink^n.
+\]
+\end{definition}
+
+In Lean, this is a structure bundling the matrix with its preservation proof:
+
+\begin{leancode}
+structure LorentzTransformationN (n : Nat) (F : Type u)
+    [OrderedField F] where
+  toMatrix : Matrix n n F
+  preserves_metric : forall (v w : MinkowskiN n F),
+    (MinkowskiN.minkowskiMetricN n F).toFun
+      (toMatrix.matVecMul v) (toMatrix.matVecMul w) =
+    (MinkowskiN.minkowskiMetricN n F).toFun v w
+\end{leancode}
+
+\leanref{LorentzN.lean}{22}
+
+The preservation condition $\eta(\Lambda v, \Lambda w) = \eta(v,w)$ is
+equivalent, in matrix notation, to $\Lambda^T \eta \Lambda = \eta$.  We
+use the bilinear form version because it integrates naturally with our
+algebraic hierarchy.
+
+Two Lorentz transformations are equal if and only if their underlying
+matrices are equal:
+
+\begin{leancode}
+theorem LorentzTransformationN.ext
+    (L1 L2 : LorentzTransformationN n F)
+    (h : L1.toMatrix = L2.toMatrix) : L1 = L2 := by
+  cases L1; cases L2; congr
+\end{leancode}
+
+
+%% ===================================================================
+\section{The Group Structure}
+\label{sec:lorentz-group-structure}
+\index{Lorentz group!group structure}
+\index{group!Lorentz}
+
+The Lorentz transformations form a group under matrix multiplication.
+The identity, composition, and inverse are:
+
+\begin{leancode}
+/-- The identity is a Lorentz transformation. -/
+noncomputable def lorentzIdN :
+    LorentzTransformationN n F where
+  toMatrix := Matrix.identity
+  preserves_metric := fun v w => by
+    rw [Matrix.matVecMul_id, Matrix.matVecMul_id]
+
+/-- Composition of Lorentz transformations. -/
+noncomputable def lorentzCompN
+    (L1 L2 : LorentzTransformationN n F)
+    : LorentzTransformationN n F where
+  toMatrix := L1.toMatrix.matMul L2.toMatrix
+  preserves_metric := fun v w => by
+    have h1 := L1.preserves_metric
+      (L2.toMatrix.matVecMul v)
+      (L2.toMatrix.matVecMul w)
+    have h2 := L2.preserves_metric v w
+    rw [<- Matrix.matVecMul_comp,
+        <- Matrix.matVecMul_comp]
+    exact h1.trans h2
+
+/-- The inverse Lorentz transformation. -/
+noncomputable def lorentzInvN
+    (L : LorentzTransformationN n F)
+    : LorentzTransformationN n F where
+  toMatrix := lorentzInvMatrixN n F L
+  preserves_metric := lorentzInvMatrixN_preserves n F L
+\end{leancode}
+
+\leanref{LorentzN.lean}{44--85}
+
+The composition proof is the key step.  It chains two metric-preservation
+facts: $\Lambda_1$ preserves the metric when applied to
+$\Lambda_2 v$ and $\Lambda_2 w$, and $\Lambda_2$ preserves the metric
+when applied to $v$ and $w$.  The associativity of matrix-vector
+multiplication (\ilean{Matrix.matVecMul\_comp}) connects the two.
+
+\begin{theorem}[Lorentz group]
+\label{thm:lorentz-group}
+\index{lorentzGroupN@\texttt{lorentzGroupN}}
+The set of $n$-dimensional Lorentz transformations forms a group
+under composition.
+\end{theorem}
+
+\begin{sidebyside}
+\begin{mathbox}
+The Lorentz group $\mathrm{O}(1,n-1)$ consists of all $n \times n$
+matrices $\Lambda$ satisfying $\Lambda^T \eta \Lambda = \eta$, with
+group operation given by matrix multiplication.
+\end{mathbox}
+\end{sidebyside}
+\sidegap
+\begin{sidebyside}
+\begin{leancode}
+noncomputable instance lorentzGroupN
+  : Group (LorentzTransformationN n F)
+  where
+  mul := lorentzCompN
+  mul_assoc := fun L1 L2 L3 =>
+    LorentzTransformationN.ext _ _
+      (matMulN_assoc_from_action
+        L1.toMatrix L2.toMatrix
+        L3.toMatrix).symm
+  one := lorentzIdN
+  one_mul := fun L =>
+    LorentzTransformationN.ext _ _
+      (matMulN_id_left L.toMatrix)
+  mul_one := fun L =>
+    LorentzTransformationN.ext _ _
+      (matMulN_id_right L.toMatrix)
+  inv := lorentzInvN
+  mul_left_inv := fun L =>
+    LorentzTransformationN.ext _ _
+      (matMulN_inv_left L)
+\end{leancode}
+\end{sidebyside}
+
+\leanref{LorentzN.lean}{111}
+
+A crucial consequence: Lorentz transformations preserve the causal
+structure of Minkowski space.
+
+\begin{theorem}[Preservation of causal structure]
+\label{thm:lorentz-preserves-causal}
+\index{causal structure!Lorentz invariance}
+Lorentz transformations preserve the spacetime interval and hence
+preserve the causal classification: timelike vectors map to timelike,
+spacelike to spacelike, and lightlike to lightlike.
+\end{theorem}
+
+\begin{leancode}
+theorem lorentzN_preserves_interval
+    (L : LorentzTransformationN n F)
+    (v : MinkowskiN n F) :
+    MinkowskiN.spacetimeIntervalN n
+      (L.toMatrix.matVecMul v) =
+    MinkowskiN.spacetimeIntervalN n v :=
+  L.preserves_metric v v
+
+theorem lorentzN_preserves_lightlike
+    (L : LorentzTransformationN n F)
+    (v : MinkowskiN n F)
+    (hv : MinkowskiN.IsLightlikeN v) :
+    MinkowskiN.IsLightlikeN
+      (L.toMatrix.matVecMul v) := by
+  constructor
+  . rw [lorentzN_preserves_interval]; exact hv.1
+  . intro h; apply hv.2
+    have h2 := lorentzInvMatrixN_left n F L v
+    rw [h] at h2
+    rw [Matrix.matVecMul_zero] at h2
+    exact h2.symm
+\end{leancode}
+
+\leanref{LorentzN.lean}{126--161}
+
+The lightlike preservation proof is more subtle than the timelike and
+spacelike cases.  The interval being zero is immediate from interval
+invariance, but we must also show the transformed vector is nonzero.
+This uses the invertibility of $\Lambda$: if $\Lambda v = 0$, then
+$v = \Lambda^{-1} 0 = 0$, contradicting $v \ne 0$.
+
+
+%% ===================================================================
+\section{Boosts and Rapidity}
+\label{sec:boosts-rapidity}
+\index{boost}
+\index{rapidity}
+\index{BoostParameterN@\texttt{BoostParameterN}}
+
+A \emph{boost} is a Lorentz transformation that mixes time with a single
+spatial direction, leaving all other spatial directions unchanged.  Boosts
+are parametrized by the \emph{rapidity} $\phi$, where $\cosh\phi = \gamma$
+is the Lorentz factor and $\tanh\phi = v/c$ is the velocity parameter.
+
+\begin{definition}[Boost parameter]
+\label{def:boost-parameter}
+A \emph{boost parameter} is a pair $(\cosh\phi, \sinh\phi)$ of field
+elements satisfying the hyperbolic identity $\cosh^2\phi - \sinh^2\phi = 1$
+and the positivity condition $\cosh\phi \ge 1$.
+\end{definition}
+
+\begin{leancode}
+structure BoostParameterN (F : Type u)
+    [OrderedField F] where
+  cosh_phi : F
+  sinh_phi : F
+  identity : Semiring.mul cosh_phi cosh_phi =
+    Semiring.add Semiring.one
+      (Semiring.mul sinh_phi sinh_phi)
+  cosh_pos : OrderedField.le Semiring.one cosh_phi
+\end{leancode}
+
+\leanref{LorentzN.lean}{166}
+
+The boost matrix along a spatial axis $k$ (where $k \ge 1$) has the
+structure:
+
+\begin{definition}[Boost matrix]
+\label{def:boost-matrix}
+\index{boost matrix}
+The boost matrix $B_k(\phi)$ along spatial axis $k$ in $n$ dimensions is
+the $n \times n$ matrix with entries:
+\[
+  (B_k)_{ij} = \begin{cases}
+    \cosh\phi & \text{if } (i,j) = (0,0) \text{ or } (k,k), \\
+    -\sinh\phi & \text{if } (i,j) = (0,k) \text{ or } (k,0), \\
+    \delta_{ij} & \text{otherwise}.
+  \end{cases}
+\]
+\end{definition}
+
+\begin{leancode}
+def boostAlongAxisN {n : Nat} {F : Type u}
+    [OrderedField F] (bp : BoostParameterN F)
+    (k : Fin n) (_hk : k.val <> 0)
+    : Matrix n n F where
+  entries := fun i j =>
+    if i.val = 0 /\ j.val = 0 then bp.cosh_phi
+    else if i.val = 0 /\ j = k
+      then Ring.neg bp.sinh_phi
+    else if i = k /\ j.val = 0
+      then Ring.neg bp.sinh_phi
+    else if i = k /\ j = k then bp.cosh_phi
+    else if i = j then Semiring.one
+    else Semiring.zero
+\end{leancode}
+
+\leanref{LorentzN.lean}{176}
+
+The rapidity parametrization makes the group structure of boosts along a
+common axis manifest:
+
+\begin{theorem}[Rapidity addition]
+\label{thm:rapidity-addition}
+\index{rapidity!addition}
+The composition of two boosts along the same axis $k$ with rapidities
+$\phi_1$ and $\phi_2$ is a boost along axis $k$ with rapidity
+$\phi_1 + \phi_2$. In terms of the hyperbolic parameters:
+\begin{align}
+  \cosh(\phi_1 + \phi_2) &= \cosh\phi_1\,\cosh\phi_2 + \sinh\phi_1\,\sinh\phi_2, \\
+  \sinh(\phi_1 + \phi_2) &= \sinh\phi_1\,\cosh\phi_2 + \cosh\phi_1\,\sinh\phi_2.
+\end{align}
+\end{theorem}
+
+\begin{leancode}
+def addRapidityN (bp1 bp2 : BoostParameterN F)
+    : BoostParameterN F where
+  cosh_phi := Semiring.add
+    (Semiring.mul bp1.cosh_phi bp2.cosh_phi)
+    (Semiring.mul bp1.sinh_phi bp2.sinh_phi)
+  sinh_phi := Semiring.add
+    (Semiring.mul bp1.sinh_phi bp2.cosh_phi)
+    (Semiring.mul bp1.cosh_phi bp2.sinh_phi)
+  identity := addRapidityN_identity_ax F bp1 bp2
+  cosh_pos := addRapidityN_cosh_pos_ax F bp1 bp2
+
+axiom boostN_comp_rapidity (n : Nat) (F : Type u)
+    [OrderedField F]
+    (bp1 bp2 : BoostParameterN F)
+    (k : Fin n) (hk : k.val <> 0) :
+    (boostAlongAxisN bp1 k hk).matMul
+      (boostAlongAxisN bp2 k hk) =
+    boostAlongAxisN (addRapidityN bp1 bp2) k hk
+\end{leancode}
+
+\leanref{LorentzN.lean}{219--231}
+
+This is the hyperbolic analogue of angle addition for rotations: just as
+composing two rotations adds their angles, composing two boosts along
+the same axis adds their rapidities.  Since $\tanh\phi = v/c$, and
+$|\tanh\phi| < 1$ for any finite $\phi$, no boost can reach the speed
+of light---the additive structure of rapidity automatically enforces
+the cosmic speed limit.
+
+
+%% ===================================================================
+\section{Classification of Lorentz Transformations}
+\label{sec:lorentz-classification}
+\index{Lorentz group!classification}
+\index{proper Lorentz transformation}
+\index{orthochronous Lorentz transformation}
+\index{LorentzClassification@\texttt{LorentzClassification}}
+
+The Lorentz group has four connected components, distinguished by two
+discrete invariants: the determinant and the sign of the time-time
+matrix entry.
+
+\begin{theorem}[Determinant dichotomy]
+\label{thm:det-pm-one}
+\index{determinant!Lorentz transformation}
+For any Lorentz transformation $\Lambda$, $\det\Lambda = +1$ or
+$\det\Lambda = -1$.
+\end{theorem}
+
+\begin{proof}
+The preservation condition $\Lambda^T \eta \Lambda = \eta$ implies
+$(\det\Lambda)^2 = 1$.  In an integral domain, $(d-1)(d+1) = d^2 - 1 = 0$
+forces $d = 1$ or $d = -1$.
+\end{proof}
+
+\begin{leancode}
+theorem det_pm_one
+    (L : LorentzTransformationN n F) :
+    det L = Semiring.one \/
+    det L = Ring.neg Semiring.one := by
+  have h := det_sq_one L
+  have h1 : Semiring.mul
+    (Semiring.add (det L)
+      (Ring.neg (Semiring.one : F)))
+    (Semiring.add (det L)
+      (Semiring.one : F)) = Semiring.zero := by
+    rw [Semiring.right_distrib,
+        Semiring.left_distrib,
+        Semiring.left_distrib]
+    rw [Semiring.mul_one, Ring.neg_mul,
+        Semiring.one_mul, Semiring.mul_one]
+    rw [Semiring.add_assoc,
+        <- Semiring.add_assoc d (Ring.neg d)]
+    rw [Ring.add_right_neg, Semiring.zero_add,
+        h, Ring.add_right_neg]
+  cases IntegralDomain.no_zero_divisors _ _ h1 with
+  | inl h2 => left; ...
+  | inr h2 => right; ...
+\end{leancode}
+
+\leanref{LorentzClassification.lean}{65}
+
+\begin{definition}[Proper and orthochronous]
+\label{def:proper-orthochronous}
+\index{IsProper@\texttt{IsProper}}
+\index{IsOrthochronous@\texttt{IsOrthochronous}}
+A Lorentz transformation $\Lambda$ is:
+\begin{itemize}
+  \item \emph{proper} if $\det\Lambda = +1$ (orientation-preserving),
+  \item \emph{orthochronous} if $\Lambda^0{}_0 \ge 1$ (time-direction-preserving),
+  \item \emph{proper orthochronous} if both conditions hold.
+\end{itemize}
+\end{definition}
+
+\begin{leancode}
+def IsProper (L : LorentzTransformationN n F) : Prop :=
+  det L = Semiring.one
+
+def IsOrthochronous (L : LorentzTransformationN n F)
+    (hn : 0 < n) : Prop :=
+  OrderedField.le Semiring.one
+    (timeTimeComponent L hn)
+
+def IsProperOrthochronous
+    (L : LorentzTransformationN n F)
+    (hn : 0 < n) : Prop :=
+  IsProper L /\ IsOrthochronous L hn
+\end{leancode}
+
+\leanref{LorentzClassification.lean}{98--111}
+
+The four components correspond to the four combinations of
+$\det\Lambda = \pm 1$ and $\Lambda^0{}_0 \gtrless 0$:
+
+\begin{center}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Component} & $\det\Lambda$ & $\Lambda^0{}_0$ \\
+\midrule
+$\SOLor$ (proper orthochronous) & $+1$ & $\ge 1$ \\
+$P \cdot \SOLor$ (improper orthochronous) & $-1$ & $\ge 1$ \\
+$T \cdot \SOLor$ (proper non-orthochronous) & $-1$ & $\le -1$ \\
+$PT \cdot \SOLor$ (improper non-orthochronous) & $+1$ & $\le -1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The discrete transformations parity $P = \diag(1,-1,-1,\ldots,-1)$ and
+time-reversal $T = \diag(-1,1,1,\ldots,1)$ connect the components.
+
+\begin{theorem}[Four-fold decomposition]
+\label{thm:four-fold}
+\index{Lorentz group!decomposition}
+Every Lorentz transformation $\Lambda$ decomposes as
+$\Lambda = D \cdot \Lambda_0$ where $\Lambda_0 \in \SOLor$ is proper
+orthochronous and $D \in \{I, P, T, PT\}$.
+\end{theorem}
+
+\begin{leancode}
+axiom lorentz_decomposition (n : Nat) (F : Type u)
+    [OrderedField F]
+    (L : LorentzTransformationN n F) (hn : 0 < n) :
+    exists (L0 : LorentzTransformationN n F),
+      IsProperOrthochronous L0 hn /\
+      (L = L0 \/
+       L = lorentzCompN (parityTransformation n F) L0 \/
+       L = lorentzCompN (timeReversal n F) L0 \/
+       L = lorentzCompN (lorentzCompN
+         (parityTransformation n F)
+         (timeReversal n F)) L0)
+\end{leancode}
+
+\leanref{LorentzClassification.lean}{212}
+
+The proper orthochronous transformations $\SOLor$ form a subgroup:
+
+\begin{leancode}
+theorem proper_ortho_mul
+    (L1 L2 : LorentzTransformationN n F) (hn : 0 < n)
+    (h1 : IsProperOrthochronous L1 hn)
+    (h2 : IsProperOrthochronous L2 hn) :
+    IsProperOrthochronous (lorentzCompN L1 L2) hn :=
+  <<proper_mul L1 L2 h1.1 h2.1,
+   orthochronous_mul n F L1 L2 hn h1.2 h2.2>>
+
+theorem proper_ortho_inv
+    (L : LorentzTransformationN n F) (hn : 0 < n)
+    (h : IsProperOrthochronous L hn) :
+    IsProperOrthochronous (lorentzInvN L) hn :=
+  <<proper_inv L h.1,
+   orthochronous_inv n F L hn h.2>>
+\end{leancode}
+
+\leanref{LorentzClassification.lean}{195--204}
+
+Boosts are always proper orthochronous, since $\det B_k(\phi) = 1$ (the
+boost matrix has unit determinant) and $B_k(\phi)^0{}_0 = \cosh\phi \ge 1$:
+
+\begin{leancode}
+theorem boost_orthochronous {n : Nat} {F : Type u}
+    [OrderedField F] (bp : BoostParameterN F)
+    (k : Fin n) (hk : k.val <> 0) (hn : 0 < n) :
+    IsOrthochronous (boostAlongN bp k hk) hn := by
+  show OrderedField.le Semiring.one
+    ((boostAlongAxisN bp k hk).entries
+      <<0, hn>> <<0, hn>>)
+  simp only [boostAlongAxisN]
+  rw [if_pos <<rfl, rfl>>]
+  exact bp.cosh_pos
+
+theorem boost_proper_orthochronous {n : Nat}
+    {F : Type u} [OrderedField F]
+    (bp : BoostParameterN F) (k : Fin n)
+    (hk : k.val <> 0) (hn : 0 < n) :
+    IsProperOrthochronous (boostAlongN bp k hk) hn :=
+  <<boost_proper n F bp k hk,
+   boost_orthochronous bp k hk hn>>
+\end{leancode}
+
+\leanref{LorentzClassification.lean}{231--250}
+
+A satisfying theorem rounds out the classification: the determinant of
+the inverse equals the determinant of the original transformation.
+
+\begin{theorem}[Determinant of inverse]
+\label{thm:det-inv}
+For any Lorentz transformation $\Lambda$, $\det(\Lambda^{-1}) = \det\Lambda$.
+\end{theorem}
+
+\begin{leancode}
+theorem det_inv (L : LorentzTransformationN n F) :
+    det (lorentzInvN L) = det L := by
+  ...
+  cases det_pm_one L with
+  | inl h1 =>
+    rw [h1, Semiring.mul_one] at h_comp
+    rw [h_comp]; exact h1.symm
+  | inr h1 => ...
+\end{leancode}
+
+\leanref{LorentzClassification.lean}{259}
+
+
+%% ===================================================================
+\section{The Poincar\'e Group}
+\label{sec:poincare-group}
+\index{Poincare group@Poincar\'e group}
+\index{semidirect product}
+\index{PoincareTransformation@\texttt{PoincareTransformation}}
+
+The full symmetry group of special relativity is not just the Lorentz
+group but the \emph{Poincar\'e group} $\mathrm{ISO}(1,n-1)$: the
+semidirect product of translations and Lorentz transformations.  A
+Poincar\'e transformation acts on spacetime as $x \mapsto \Lambda x + a$.
+
+\begin{definition}[Poincar\'e transformation]
+\label{def:poincare-transformation}
+A \emph{Poincar\'e transformation} is a pair $(a, \Lambda)$ where
+$a \in \Mink^n$ is a translation vector and $\Lambda$ is a Lorentz
+transformation.  It acts as $x \mapsto \Lambda x + a$.
+\end{definition}
+
+\begin{leancode}
+structure PoincareTransformation (n : Nat) (F : Type u)
+    [OrderedField F] where
+  translation : MinkowskiN n F
+  lorentz : LorentzTransformationN n F
+\end{leancode}
+
+\leanref{Poincare.lean}{71}
+
+The group operation is the semidirect product composition:
+\[
+  (a_2, \Lambda_2) \circ (a_1, \Lambda_1) = (a_2 + \Lambda_2 a_1, \; \Lambda_2 \Lambda_1).
+\]
+The inverse is $(a, \Lambda)^{-1} = (-\Lambda^{-1} a, \; \Lambda^{-1})$.
+
+\begin{leancode}
+noncomputable def poincareComp
+    (P2 P1 : PoincareTransformation n F)
+    : PoincareTransformation n F where
+  translation := vecAdd P2.translation
+    (P2.lorentz.toMatrix.matVecMul P1.translation)
+  lorentz := lorentzCompN P2.lorentz P1.lorentz
+
+noncomputable def poincareInv
+    (P : PoincareTransformation n F)
+    : PoincareTransformation n F where
+  translation := vecNeg
+    ((lorentzInvN P.lorentz).toMatrix.matVecMul
+      P.translation)
+  lorentz := lorentzInvN P.lorentz
+\end{leancode}
+
+\begin{theorem}[Poincar\'e group]
+\label{thm:poincare-group}
+\index{poincareGroup@\texttt{poincareGroup}}
+Poincar\'e transformations form a group.
+\end{theorem}
+
+\begin{leancode}
+noncomputable instance poincareGroup
+    : Group (PoincareTransformation n F) where
+  mul := poincareComp
+  mul_assoc := poincare_comp_assoc
+  one := poincareId
+  one_mul := poincare_one_mul
+  mul_one := poincare_mul_one
+  inv := poincareInv
+  mul_left_inv := poincare_mul_left_inv
+\end{leancode}
+
+\leanref{Poincare.lean}{158}
+
+The most important structural theorem about the Poincar\'e group is
+that translations form a \emph{normal subgroup}:
+
+\begin{theorem}[Translations are normal]
+\label{thm:translations-normal}
+\index{normal subgroup!translations}
+For any Poincar\'e transformation $P$ and any translation $b$, the
+conjugate $P \cdot T_b \cdot P^{-1}$ is again a translation.
+\end{theorem}
+
+\begin{leancode}
+theorem translations_normal
+    (P : PoincareTransformation n F)
+    (b : MinkowskiN n F) :
+    IsTranslation (poincareComp
+      (poincareComp P (translationEmbed b))
+      (poincareInv P)) := by
+  show (poincareComp (poincareComp P
+    (translationEmbed b))
+    (poincareInv P)).lorentz = lorentzIdN
+  show lorentzCompN (lorentzCompN P.lorentz
+    lorentzIdN) (lorentzInvN P.lorentz) = lorentzIdN
+  have h1 : lorentzCompN P.lorentz lorentzIdN
+    = P.lorentz := Monoid.mul_one P.lorentz
+  rw [h1]
+  exact Group.mul_right_inv P.lorentz
+\end{leancode}
+
+\leanref{Poincare.lean}{212}
+
+This normality is the key structural fact: it makes $\Poinc$ the
+semidirect product $\mathbb{R}^n \rtimes \Lor$.  The Lorentz projection
+$\Poinc \to \Lor$ is a group homomorphism whose kernel is exactly the
+translations:
+
+\begin{leancode}
+noncomputable def projLorentz
+    : GroupHom (PoincareTransformation n F)
+              (LorentzTransformationN n F) where
+  toFun := fun P => P.lorentz
+  map_mul := fun _ _ => rfl
+
+theorem ker_projLorentz
+    (P : PoincareTransformation n F) :
+    projLorentz.toFun P = Monoid.one
+    <-> IsTranslation P := Iff.rfl
+\end{leancode}
+
+\leanref{Poincare.lean}{239--246}
+
+The Poincar\'e group preserves the spacetime interval \emph{between events},
+not just the interval of a single vector:
+
+\begin{leancode}
+noncomputable def intervalBetween
+    (x y : MinkowskiN n F) : F :=
+  spacetimeIntervalN n (vecAdd x (vecNeg y))
+
+axiom poincare_preserves_interval
+    {n : Nat} {F : Type u} [OrderedField F]
+    (P : PoincareTransformation n F)
+    (x y : MinkowskiN n F) :
+    intervalBetween (P.act x) (P.act y) =
+    intervalBetween x y
+\end{leancode}
+
+\leanref{Poincare.lean}{230--236}
+
+
+%% ===================================================================
+\section{The Poincar\'e Algebra}
+\label{sec:poincare-algebra}
+\index{Poincare algebra@Poincar\'e algebra}
+\index{Lie algebra!Poincar\'e}
+\index{PoincareAlgebraElement@\texttt{PoincareAlgebraElement}}
+
+The Lie algebra of the Poincar\'e group is the Poincar\'e algebra
+$\mathfrak{iso}(1,n-1)$, the semidirect sum of the Lorentz algebra
+$\mathfrak{so}(1,n-1)$ and the translation algebra $\mathfrak{t} \cong \mathbb{R}^n$.
+
+\begin{leancode}
+structure LorentzAlgebraElement (n : Nat) (F : Type u)
+    [OrderedField F] where
+  matrix : Fin n -> Fin n -> F
+
+structure PoincareAlgebraElement (n : Nat) (F : Type u)
+    [OrderedField F] where
+  lorentzPart : LorentzAlgebraElement n F
+  translationPart : Fin n -> F
+\end{leancode}
+
+\leanref{PoincareAlgebra.lean}{23--43}
+
+The generators fall into three families:
+
+\begin{itemize}
+  \item \textbf{Boost generators} $K_i$ ($i \ge 1$): mix time and the $i$-th spatial direction.
+  \item \textbf{Rotation generators} $J_{ij}$ ($i, j \ge 1$): generate spatial rotations.
+  \item \textbf{Translation generators} $P_\mu$: generate spacetime translations.
+\end{itemize}
+
+\begin{leancode}
+def boostGenerator (n : Nat) (F : Type u)
+    [OrderedField F] (i : Fin n)
+    : LorentzAlgebraElement n F where
+  matrix := fun a b =>
+    if a.val = 0 /\ b = i then Semiring.one
+    else if a = i /\ b.val = 0 then Semiring.one
+    else Semiring.zero
+
+def rotationGenerator (n : Nat) (F : Type u)
+    [OrderedField F] (i j : Fin n)
+    : LorentzAlgebraElement n F where
+  matrix := fun a b =>
+    if a = i /\ b = j then Semiring.one
+    else if a = j /\ b = i
+      then Ring.neg Semiring.one
+    else Semiring.zero
+
+def translationGenerator (n : Nat) (F : Type u)
+    [OrderedField F] (i : Fin n)
+    : PoincareAlgebraElement n F where
+  lorentzPart := <<fun _ _ => Semiring.zero>>
+  translationPart := fun j =>
+    if j = i then Semiring.one else Semiring.zero
+\end{leancode}
+
+\leanref{PoincareAlgebra.lean}{58--78}
+
+A key structural result: translations commute among themselves.  The
+translation algebra is an abelian ideal of the Poincar\'e algebra:
+
+\begin{leancode}
+axiom translations_abelian (n : Nat) (F : Type u)
+    [OrderedField F]
+    [la : LieAlgebra F (PoincareAlgebraElement n F)]
+    (a b : Fin n -> F) :
+    la.bracket
+      (<<<<fun _ _ => Semiring.zero>>, a>>)
+      (<<<<fun _ _ => Semiring.zero>>, b>>) = la.zero
+\end{leancode}
+
+\leanref{PoincareAlgebra.lean}{106}
+
+The Lorentz algebra embeds into the Poincar\'e algebra as the subalgebra
+with zero translation part:
+
+\begin{leancode}
+theorem lorentz_subalgebra (n : Nat) (F : Type u)
+    [OrderedField F]
+    (A : LorentzAlgebraElement n F) :
+    exists (p : PoincareAlgebraElement n F),
+      p.lorentzPart = A /\
+      p.translationPart = fun _ => Semiring.zero :=
+  <<<<A, fun _ => Semiring.zero>>, rfl, rfl>>
+\end{leancode}
+
+\leanref{PoincareAlgebra.lean}{98}
+
+
+%% ===================================================================
+
+\medskip
+\noindent\textbf{Historical Remarks.}\index{Lorentz, Hendrik}
+\index{Poincare, Henri@Poincar\'e, Henri}
+\index{Voigt, Woldemar}
+\index{Wigner, Eugene}
+\index{Weyl, Hermann}
+
+The transformations that bear Lorentz's name were discovered independently
+by several physicists.  Woldemar Voigt found them in 1887 by demanding
+form-invariance of the wave equation.  Hendrik Lorentz rediscovered them
+in 1904 while studying Maxwell's equations in moving frames.  Henri
+Poincar\'e recognized in 1905 that they form a group, gave them the name
+``Lorentz transformations,'' and identified the semidirect product
+structure with translations.  Einstein, also in 1905, derived them from
+first principles---the principle of relativity and the constancy of the
+speed of light.
+
+The four-fold classification into proper/improper and
+orthochronous/non-orthochronous was clarified by Wigner in his 1939 paper
+classifying the unitary representations of the Poincar\'e group.
+Wigner showed that elementary particles correspond to irreducible
+unitary representations of $\Poinc$, labeled by mass and spin---a
+classification that requires understanding the subgroup structure
+formalized in this chapter.
+
+Hermann Weyl's lifelong engagement with symmetry, from his 1929
+\textit{Gruppentheorie und Quantenmechanik} to his 1952 popular book
+\textit{Symmetry}, provided much of the mathematical language we use
+today.  His insistence that physical laws must be invariant under the
+relevant symmetry group is precisely what our formalization captures:
+the Lorentz group is the symmetry group of the Minkowski metric, and
+every physical prediction must be Lorentz-invariant.
+
+Sophus Lie's theory of continuous transformation groups, developed in
+the 1880s and 1890s, provides the mathematical framework for the
+Poincar\'e group and its Lie algebra.  The semidirect product structure,
+the exponential map, and the relationship between group and algebra
+are all manifestations of Lie's program---applied here to the
+symmetries of spacetime.

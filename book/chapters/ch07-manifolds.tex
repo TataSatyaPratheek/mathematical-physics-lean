@@ -1,0 +1,341 @@
+\chapter{Smooth Manifolds and Tangent Spaces}
+\label{ch:manifolds}
+
+\begin{quote}
+\itshape
+``A manifold is a mathematical space that on a small enough scale
+resembles Euclidean space.'' --- John Milnor
+\end{quote}
+
+\noindent
+The theory of smooth manifolds provides the geometric stage on which
+all of mathematical physics is performed.  General relativity unfolds
+on pseudo-Riemannian manifolds, gauge theory on principal bundles over
+manifolds, and even quantum field theory requires the smooth structure
+of spacetime.  This chapter formalizes charts, atlases, smooth manifolds,
+tangent vectors as derivations, and vector fields, following the source
+files \leanfile{SmoothManifolds/Chart} and \leanfile{SmoothManifolds/TangentSpace}.
+
+%% ====================================================================
+\section{Charts and Atlases}
+\label{sec:charts-atlases}
+\index{chart}\index{atlas}
+
+\begin{definition}[Chart]
+\label{def:chart}
+\index{chart!definition}
+A \emph{chart} on a topological space $M$ with model space $E$ is an
+open subset $U \subseteq M$ together with a homeomorphism from $U$ to
+an open subset of $E$.
+\end{definition}
+
+\leanref{SmoothManifolds/Chart}{73}
+
+\begin{leancode}
+structure Chart (M : Type u) (E : Type u)
+    [TopologicalSpace M] [TopologicalSpace E] where
+  domain : M → Prop
+  domain_open : TopologicalSpace.IsOpen domain
+  toFun : M → E
+  invFun : E → M
+  left_inv : ∀ (m : M), domain m → invFun (toFun m) = m
+  right_inv : ∀ (e : E), domain (invFun e) →
+    toFun (invFun e) = e
+  continuous_toFun : ∀ (s : E → Prop),
+    TopologicalSpace.IsOpen s →
+    TopologicalSpace.IsOpen (fun m => domain m ∧ s (toFun m))
+  continuous_invFun : ∀ (s : M → Prop),
+    TopologicalSpace.IsOpen s →
+    TopologicalSpace.IsOpen (fun e => domain (invFun e) ∧ s (invFun e))
+\end{leancode}
+
+The chart structure stores both the forward map $\varphi : U \to E$ and
+its inverse $\varphi^{-1}$, together with proofs of left and right inverses
+on the appropriate domains.  Continuity is encoded by requiring that
+preimages of open sets (restricted to the domain) are open.
+
+\begin{definition}[Transition Map]
+\label{def:transition-map}
+\index{transition map}
+The \emph{transition map} between two charts $\varphi_1, \varphi_2$ is the
+composition $\varphi_2 \circ \varphi_1^{-1} : E \to E$.
+\end{definition}
+
+\begin{leancode}
+def transitionMap (c₁ c₂ : Chart M E) : E → E :=
+  c₂.toFun ∘ c₁.invFun
+\end{leancode}
+
+\begin{theorem}[Transition Maps Compose]
+\label{thm:transition-compose}
+For charts $\varphi_1, \varphi_2, \varphi_3$, we have
+$\varphi_{23} \circ \varphi_{12} = \varphi_{13}$ on the appropriate domain.
+\end{theorem}
+
+\begin{leancode}
+theorem transitionMap_comp (c₁ c₂ c₃ : Chart M E) (e : E)
+    (h₂ : c₂.domain (c₁.invFun e)) :
+    transitionMap c₂ c₃ (transitionMap c₁ c₂ e) =
+    transitionMap c₁ c₃ e := by
+  unfold transitionMap
+  show c₃.toFun (c₂.invFun (c₂.toFun (c₁.invFun e))) =
+    c₃.toFun (c₁.invFun e)
+  rw [c₂.left_inv (c₁.invFun e) h₂]
+\end{leancode}
+
+\subsection{Chart Compatibility and Atlases}
+\index{chart compatibility}\index{atlas!definition}
+
+\begin{definition}[Chart Compatibility]
+\label{def:chart-compatibility}
+Two charts are \emph{smoothly compatible} if the transition map between
+them is smooth.  Compatibility is axiomatized as an equivalence relation.
+\end{definition}
+
+\begin{leancode}
+structure ChartCompatibility (M : Type u) (E : Type u)
+    [TopologicalSpace M] [TopologicalSpace E] where
+  compatible : Chart M E → Chart M E → Prop
+  compatible_refl : ∀ (c : Chart M E), compatible c c
+  compatible_symm : ∀ (c₁ c₂ : Chart M E),
+    compatible c₁ c₂ → compatible c₂ c₁
+  compatible_trans : ∀ (c₁ c₂ c₃ : Chart M E),
+    compatible c₁ c₂ → compatible c₂ c₃ → compatible c₁ c₃
+\end{leancode}
+
+\begin{definition}[Atlas]
+\label{def:atlas}
+An \emph{atlas} is a collection of pairwise compatible charts that cover $M$.
+\end{definition}
+
+\begin{leancode}
+structure Atlas (M : Type u) (E : Type u)
+    [TopologicalSpace M] [TopologicalSpace E] where
+  compat : ChartCompatibility M E
+  charts : Chart M E → Prop
+  covering : ∀ (m : M), ∃ (c : Chart M E), charts c ∧ c.domain m
+  pairwise_compat : ∀ (c₁ c₂ : Chart M E), charts c₁ → charts c₂ →
+    compat.compatible c₁ c₂
+\end{leancode}
+
+%% ====================================================================
+\section{Smooth Manifolds}
+\label{sec:smooth-manifolds}
+\index{smooth manifold}
+
+\begin{definition}[Smooth Manifold]
+\label{def:smooth-manifold}
+A \emph{smooth manifold structure} on $M$ modeled on $E$ is an atlas on $M$.
+\end{definition}
+
+\begin{leancode}
+structure SmoothManifold (M : Type u) (E : Type u)
+    [TopologicalSpace M] [TopologicalSpace E] where
+  atlas : Atlas M E
+\end{leancode}
+
+\subsection{Diffeomorphic Structures and Exotic Spheres}
+\index{diffeomorphism}\index{exotic sphere}
+
+Two smooth structures on the same topological manifold are \emph{diffeomorphic}
+if every chart of one atlas is compatible with every chart of the other.
+
+\begin{leancode}
+def DiffeomorphicStructures (s₁ s₂ : SmoothManifold M E) : Prop :=
+  ∀ (c₁ c₂ : Chart M E),
+    s₁.atlas.charts c₁ → s₂.atlas.charts c₂ →
+    s₁.atlas.compat.compatible c₁ c₂
+\end{leancode}
+
+\begin{sidebyside}
+\begin{mathbox}
+\textbf{Milnor's Exotic Spheres (1956).}
+The 7-sphere $S^7$ admits exactly 28 oriented diffeomorphism classes of
+smooth structures.  This is axiomatized:
+\end{mathbox}
+\end{sidebyside}
+\sidegap
+\begin{sidebyside}
+\begin{leancode}
+axiom exotic_structures_exist :
+  ¬(∀ (M E : Type)
+    [TopologicalSpace M]
+    [TopologicalSpace E]
+    (s₁ s₂ : SmoothManifold M E),
+    DiffeomorphicStructures s₁ s₂)
+\end{leancode}
+\end{sidebyside}
+
+The formalization also establishes that diffeomorphic structures form an
+equivalence relation (\ilean{diffeomorphicStructures\_refl}), and that
+sub-atlases of an atlas are still atlases (\ilean{atlas\_refinement}).
+
+%% ====================================================================
+\section{Tangent Vectors as Derivations}
+\label{sec:tangent-vectors}
+\index{tangent vector}\index{derivation}
+
+The tangent space at a point is defined algebraically as the space of
+derivations of the algebra of smooth functions.  This approach, due to
+the algebraic geometers of the mid-twentieth century, avoids coordinate
+dependence entirely.
+
+\begin{definition}[Function Algebra]
+\label{def:fun-alg}
+\index{function algebra}
+The \emph{function algebra} $\mathcal{F}(M, R)$ is the type of functions
+$M \to R$, equipped with pointwise ring operations.
+\end{definition}
+
+\begin{leancode}
+def FunAlg (M : Type u) (R : Type u) := M → R
+
+instance funAlgRing {M : Type u} {R : Type u} [Ring R] :
+    Ring (FunAlg M R) where
+  add := fun f g m => Semiring.add (f m) (g m)
+  mul := fun f g m => Semiring.mul (f m) (g m)
+  ...
+\end{leancode}
+
+\begin{definition}[Derivation]
+\label{def:derivation}
+\index{derivation!at a point}
+A \emph{derivation at $p \in M$} over a commutative ring $R$ is a
+linear functional $D : \mathcal{F}(M, R) \to R$ satisfying the Leibniz
+rule:
+\[
+  D(fg) = f(p) \cdot D(g) + g(p) \cdot D(f).
+\]
+\end{definition}
+
+\leanref{SmoothManifolds/TangentSpace}{75}
+
+\begin{leancode}
+structure Derivation (M : Type u) (R : Type u)
+    [CommutativeRing R] (p : M) where
+  toFun : FunAlg M R → R
+  map_add : ∀ (f g : FunAlg M R),
+    toFun (fun m => Semiring.add (f m) (g m)) =
+      Semiring.add (toFun f) (toFun g)
+  map_smul : ∀ (r : R) (f : FunAlg M R),
+    toFun (fun m => Semiring.mul r (f m)) =
+      Semiring.mul r (toFun f)
+  leibniz : ∀ (f g : FunAlg M R),
+    toFun (fun m => Semiring.mul (f m) (g m)) =
+    Semiring.add (Semiring.mul (f p) (toFun g))
+                 (Semiring.mul (g p) (toFun f))
+\end{leancode}
+
+\begin{theorem}[Derivations Kill Constants]
+\label{thm:derivation-constants}
+\index{derivation!kills constants}
+Every derivation sends constant functions to zero: $D(r) = 0$ for all $r \in R$.
+\end{theorem}
+
+The proof is a two-step algebraic argument.  First, the Leibniz rule applied
+to $D(1 \cdot 1)$ gives $D(1) = D(1) + D(1)$, hence $D(1) = 0$ by
+cancellation.  Then $D(r) = D(r \cdot 1) = r \cdot D(1) = 0$.
+
+\begin{leancode}
+theorem map_const (D : Derivation M R p) (r : R) :
+    D.toFun (fun _ => r) = Semiring.zero := by
+  ...
+  exact Ring.add_left_cancel _ _ _ h2
+\end{leancode}
+
+Derivations carry a natural $R$-module structure: addition, scalar
+multiplication, and negation are all formalized with proofs that the
+Leibniz rule is preserved.
+
+%% ====================================================================
+\section{Vector Fields and the Lie Bracket}
+\label{sec:vector-fields}
+\index{vector field}\index{Lie bracket!of vector fields}
+
+\begin{definition}[Vector Field]
+\label{def:vector-field}
+A \emph{vector field} on $M$ assigns to each point $p$ a derivation at $p$.
+\end{definition}
+
+\begin{leancode}
+structure VectorField (M : Type u) (R : Type u)
+    [CommutativeRing R] where
+  at_point : ∀ (p : M), Derivation M R p
+\end{leancode}
+
+A vector field acts on functions by evaluation:
+$(Xf)(p) = X_p(f)$.  The formalization proves that this action preserves
+sums, scalar multiples, and satisfies the Leibniz rule for products.
+
+\begin{definition}[Lie Bracket]
+\label{def:lie-bracket-vf}
+The \emph{Lie bracket} of two vector fields $X$ and $Y$ is defined pointwise by
+\[
+  [X, Y]_p(f) = X_p(Yf) - Y_p(Xf).
+\]
+\end{definition}
+
+\begin{leancode}
+def bracketFun (X Y : VectorField M R) (p : M)
+    (f : FunAlg M R) : R :=
+  Semiring.add ((X.at_point p).toFun (Y.apply f))
+               (Ring.neg ((Y.at_point p).toFun (X.apply f)))
+\end{leancode}
+
+\begin{theorem}[Properties of the Lie Bracket]
+\label{thm:lie-bracket-properties}
+The Lie bracket satisfies:
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Antisymmetry:} $[X,Y] = -[Y,X]$.
+  \item \textbf{Self-annihilation:} $[X,X] = 0$.
+  \item \textbf{$R$-linearity in $f$:} $[X,Y](rf) = r \cdot [X,Y](f)$.
+  \item \textbf{Additivity in $f$:} $[X,Y](f+g) = [X,Y](f) + [X,Y](g)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{leancode}
+theorem bracketFun_anticomm (X Y : VectorField M R) (p : M)
+    (f : FunAlg M R) :
+    bracketFun X Y p f = Ring.neg (bracketFun Y X p f) := by
+  unfold bracketFun; rw [Ring.neg_add, Ring.neg_neg]
+
+theorem bracketFun_self (X : VectorField M R) (p : M)
+    (f : FunAlg M R) :
+    bracketFun X X p f = Semiring.zero := by
+  unfold bracketFun; exact Ring.add_right_neg _
+\end{leancode}
+
+The cotangent space and Riemannian metrics are also formalized:
+
+\begin{leancode}
+structure CotangentVector (M : Type u) (R : Type u)
+    [CommutativeRing R] (p : M) where
+  toFun : Derivation M R p → R
+  map_add : ∀ (D₁ D₂ : Derivation M R p), ...
+  map_smul : ∀ (r : R) (D : Derivation M R p), ...
+
+structure RiemannianMetric (M : Type u) (R : Type u)
+    [CommutativeRing R] where
+  inner : ∀ (p : M), Derivation M R p → Derivation M R p → R
+  inner_symm : ∀ (p : M) (u v : Derivation M R p), ...
+  inner_add_left : ∀ (p : M) (u₁ u₂ v : Derivation M R p), ...
+\end{leancode}
+
+%% ====================================================================
+\subsection*{Historical Remarks}
+\index{manifold!history}
+
+The concept of a manifold originates with Riemann's Habilitations\-schrift
+(1854), where he introduced ``multiply extended magnitudes'' --- what we
+now call $n$-dimensional manifolds.  Riemann's insight that geometry should
+be studied intrinsically, through the metric rather than through an ambient
+embedding, is the conceptual foundation of both chart-based differential
+geometry and general relativity.
+
+Whitney (1936) proved the embedding theorem: every smooth $n$-manifold
+embeds in $\mathbb{R}^{2n+1}$.  Milnor's 1956 discovery of exotic
+spheres --- that $S^7$ admits 28 distinct smooth structures --- showed
+that smooth structures are not unique and opened the field of differential
+topology.  The detection of exotic structures via Pontryagin classes,
+formalized in later chapters, connects this chapter's atlas machinery to
+the Chern--Weil theory of Chapter~\ref{ch:chernweil}.

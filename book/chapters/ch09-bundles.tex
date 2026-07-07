@@ -1,0 +1,298 @@
+\chapter{Fibre Bundles and Connections}
+\label{ch:bundles}
+
+\begin{quote}
+\itshape
+``A mathematician's work is mostly a tangle of guesswork, analogy, wishful
+thinking and frustration, and proof is more often than not the last step.''
+--- S.S.~Chern
+\end{quote}
+
+\noindent
+Fibre bundles provide the geometric foundation for gauge theory: the structure
+group of the bundle becomes the gauge group, connections on the bundle become
+gauge potentials, and the curvature of the connection becomes the field strength.
+This chapter formalizes fibre bundles, principal bundles, vector bundles,
+connections, parallel transport, and holonomy, following
+\leanfile{FibreBundles/Basic}, \leanfile{FibreBundles/Principal}, and
+\leanfile{FibreBundles/Connection}.
+
+%% ====================================================================
+\section{Fibre Bundles and Local Trivializations}
+\label{sec:fibre-bundles}
+\index{fibre bundle}
+
+\begin{definition}[Fibre Bundle]
+\label{def:fibre-bundle}
+\index{fibre bundle!definition}
+A \emph{fibre bundle} $(E, B, \pi, F)$ consists of a total space $E$,
+a base space $B$, a projection $\pi : E \to B$, and a typical fibre $F$.
+The projection is surjective: every point in $B$ has a non-empty fibre above it.
+\end{definition}
+
+\leanref{FibreBundles/Basic}{68}
+
+\begin{leancode}
+structure FibreBundle (E : Type u) (B : Type u) (F : Type u)
+    [TopologicalSpace E] [TopologicalSpace B]
+    [TopologicalSpace F] where
+  proj : E → B
+  proj_surj : ∀ (b : B), ∃ (e : E), proj e = b
+\end{leancode}
+
+\begin{definition}[Local Trivialization]
+\label{def:local-trivialization}
+\index{local trivialization}
+A \emph{local trivialization} over an open set $U \subseteq B$ provides a
+homeomorphism $\varphi : \pi^{-1}(U) \to U \times F$ respecting the
+projection.
+\end{definition}
+
+\begin{leancode}
+structure LocalTrivialization (bundle : FibreBundle E B F) where
+  baseSet : B → Prop
+  baseSet_open : TopologicalSpace.IsOpen baseSet
+  toFun : E → B × F
+  invFun : B × F → E
+  proj_toFun : ∀ (e : E), baseSet (bundle.proj e) →
+    (toFun e).1 = bundle.proj e
+  left_inv : ∀ (e : E), baseSet (bundle.proj e) →
+    invFun (toFun e) = e
+  right_inv : ∀ (p : B × F), baseSet p.1 →
+    toFun (invFun p) = p
+  proj_invFun : ∀ (p : B × F), baseSet p.1 →
+    bundle.proj (invFun p) = p.1
+\end{leancode}
+
+\begin{definition}[Transition Function]
+\label{def:transition-function}
+\index{transition function}
+The \emph{transition function} between two local trivializations $\varphi_1$
+and $\varphi_2$ is $g_{12} = \varphi_2 \circ \varphi_1^{-1} : B \times F \to B \times F$.
+\end{definition}
+
+\begin{leancode}
+def transitionFunction (φ₁ φ₂ : LocalTrivialization bundle) :
+    B × F → B × F :=
+  φ₂.toFun ∘ φ₁.invFun
+\end{leancode}
+
+\begin{theorem}[Cocycle Condition]
+\label{thm:cocycle}
+\index{cocycle condition}
+On triple overlaps, transition functions satisfy $g_{13} = g_{23} \circ g_{12}$.
+\end{theorem}
+
+\begin{leancode}
+theorem cocycle_condition (φ₁ φ₂ φ₃ : LocalTrivialization bundle)
+    (p : B × F) (h₁ : φ₁.baseSet p.1) (h₂ : φ₂.baseSet p.1) :
+    transitionFunction φ₂ φ₃ (transitionFunction φ₁ φ₂ p) =
+    transitionFunction φ₁ φ₃ p := by
+  unfold transitionFunction
+  show φ₃.toFun (φ₂.invFun (φ₂.toFun (φ₁.invFun p))) =
+    φ₃.toFun (φ₁.invFun p)
+  have h_proj : bundle.proj (φ₁.invFun p) = p.1 :=
+    φ₁.proj_invFun p h₁
+  have h_in_base : φ₂.baseSet (bundle.proj (φ₁.invFun p)) := by
+    rw [h_proj]; exact h₂
+  rw [φ₂.left_inv (φ₁.invFun p) h_in_base]
+\end{leancode}
+
+The cocycle condition is the algebraic expression of consistency: the three
+ways of relating fibres over a triple overlap must agree.  This is precisely
+the condition that defines a \v{C}ech 1-cocycle with values in the structure
+group.
+
+%% ====================================================================
+\section{Principal Bundles and Gauge Transformations}
+\label{sec:principal-bundles}
+\index{principal bundle}\index{gauge transformation}
+
+\begin{definition}[Principal $G$-Bundle]
+\label{def:principal-bundle}
+\index{principal bundle!definition}
+A \emph{principal $G$-bundle} is a fibre bundle with a free and transitive
+right $G$-action on each fibre, compatible with the projection.
+\end{definition}
+
+\leanref{FibreBundles/Principal}{27}
+
+\begin{leancode}
+structure PrincipalBundle (P : Type u) (B : Type u)
+    (G : Type u) [TopologicalSpace P] [TopologicalSpace B]
+    [Group G] where
+  proj : P → B
+  proj_surj : ∀ (b : B), ∃ (p : P), proj p = b
+  action : RightAction P G
+  action_preserves_fibre : ∀ (p : P) (g : G),
+    proj (action.act p g) = proj p
+  action_free : ∀ (p : P) (g : G),
+    action.act p g = p → g = Monoid.one
+  action_transitive : ∀ (p q : P), proj p = proj q →
+    ∃ (g : G), action.act p g = q
+\end{leancode}
+
+\begin{theorem}[Unique Transition Element]
+\label{thm:unique-transition}
+\index{principal bundle!unique transition}
+In a principal bundle, the group element taking one fibre element to another
+is unique.
+\end{theorem}
+
+\begin{leancode}
+theorem unique_transition (bundle : PrincipalBundle P B G)
+    (p q : P) (h : bundle.proj p = bundle.proj q) :
+    ∃ (g : G), bundle.action.act p g = q ∧
+      ∀ (g' : G), bundle.action.act p g' = q → g' = g := by ...
+\end{leancode}
+
+\begin{definition}[Gauge Transformation]
+\label{def:gauge-transformation}
+A \emph{gauge transformation} is a $G$-equivariant automorphism of the
+principal bundle: $\varphi(p \cdot g) = \varphi(p) \cdot g$ and $\pi(\varphi(p)) = \pi(p)$.
+\end{definition}
+
+\begin{leancode}
+structure GaugeTransformation (bundle : PrincipalBundle P B G) where
+  toFun : P → P
+  invFun : P → P
+  left_inv : ∀ (p : P), invFun (toFun p) = p
+  right_inv : ∀ (p : P), toFun (invFun p) = p
+  preserves_fibre : ∀ (p : P),
+    bundle.proj (toFun p) = bundle.proj p
+  equivariant : ∀ (p : P) (g : G),
+    toFun (bundle.action.act p g) =
+      bundle.action.act (toFun p) g
+\end{leancode}
+
+Gauge transformations form a group under composition, with identity
+(\ilean{GaugeTransformation.id}), composition (\ilean{GaugeTransformation.comp}),
+and inverse (\ilean{GaugeTransformation.inv}) all formalized with complete proofs.
+
+%% ====================================================================
+\section{Connections on Principal Bundles}
+\label{sec:connections}
+\index{connection!on principal bundle}
+
+\begin{definition}[Connection]
+\label{def:connection}
+\index{connection!definition}
+A \emph{connection} on a principal $G$-bundle $P \to B$ with Lie algebra
+$\mathfrak{g}$ is a $\mathfrak{g}$-valued form $\omega$ on $P$ satisfying
+the equivariance condition:
+\[
+  \omega(p \cdot g) = \Ad(g^{-1}) \omega(p).
+\]
+\end{definition}
+
+\leanref{FibreBundles/Connection}{101}
+
+\begin{leancode}
+structure Connection (R : Type u) (P B G g_ : Type u)
+    [TopologicalSpace P] [TopologicalSpace B] [Group G]
+    [CommutativeRing R] [LieAlgebra R g_]
+    (bundle : PrincipalBundle P B G) where
+  form : P -> g_
+  Ad : G -> g_ -> g_
+  Ad_one : ∀ (X : g_), Ad Monoid.one X = X
+  Ad_mul : ∀ (g h : G) (X : g_),
+    Ad (Semigroup.mul g h) X = Ad g (Ad h X)
+  Ad_add : ∀ (g : G) (X Y : g_), ...
+  Ad_smul : ∀ (g : G) (r : R) (X : g_), ...
+  equivariance : ∀ (p : P) (g : G),
+    form (bundle.action.act p g) =
+      Ad (Group.inv g) (form p)
+\end{leancode}
+
+\begin{theorem}[Double Equivariance]
+\label{thm:double-equivariance}
+The connection form satisfies
+$\omega(p \cdot g \cdot h) = \Ad(h^{-1})(\Ad(g^{-1})(\omega(p)))$.
+\end{theorem}
+
+\begin{leancode}
+theorem double_equivariance (conn : Connection R P B G g_ bundle)
+    (p : P) (g h : G) :
+    conn.form (bundle.action.act
+      (bundle.action.act p g) h) =
+    conn.Ad (Group.inv h)
+      (conn.Ad (Group.inv g) (conn.form p)) := by
+  rw [conn.equivariance _ h, conn.equivariance p g]
+\end{leancode}
+
+%% ====================================================================
+\section{Parallel Transport and Holonomy}
+\label{sec:parallel-transport}
+\index{parallel transport}\index{holonomy}
+
+\begin{definition}[Parallel Transport]
+\label{def:parallel-transport}
+Given a connection, a path in $B$, and a starting point in the fibre,
+\emph{parallel transport}\index{parallel transport!definition} moves the
+point along the path such that the connection form vanishes along the
+lifted curve.
+\end{definition}
+
+\begin{leancode}
+noncomputable axiom parallelTransport
+    (conn : Connection R P B G g_ bundle)
+    (path : R -> B) (p : P) : P
+\end{leancode}
+
+The key properties of parallel transport are axiomatized:
+
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Fibre preservation:} The transported point lies over the endpoint.
+  \item \textbf{Constant path:} Transport along a constant path is the identity.
+  \item \textbf{Equivariance:} Transport of $p \cdot g$ equals (transport of $p$) $\cdot g$.
+\end{enumerate}
+
+\begin{definition}[Holonomy]
+\label{def:holonomy}
+\index{holonomy!definition}
+The \emph{holonomy} of a loop based at $b$ is the group element $g$ such
+that parallel transport around the loop maps $p$ to $p \cdot g$.
+\end{definition}
+
+\begin{leancode}
+structure HolonomyGroup (R P B G g_ : Type u) ... where
+  element : G
+  is_holonomy : ∃ (loop : R -> B) (p : P),
+    loop Semiring.zero = b ∧ loop Semiring.one = b ∧
+    bundle.proj p = b ∧
+    parallelTransport conn loop p =
+      bundle.action.act p element
+\end{leancode}
+
+\begin{theorem}[Flat Connections Have Trivial Holonomy]
+\label{thm:flat-trivial-holonomy}
+\index{holonomy!trivial for flat connections}
+If the curvature (field strength) vanishes identically, then the holonomy
+around every loop is the identity element.
+\end{theorem}
+
+\begin{leancode}
+axiom flat_iff_trivial_holonomy
+    (conn : Connection R P B G g_ bundle)
+    (F : FieldStrength R B g_) :
+    isFlat F ->
+    ∀ (b : B) (h : HolonomyGroup R P B G g_ bundle conn b),
+      h.element = Monoid.one
+\end{leancode}
+
+%% ====================================================================
+\subsection*{Historical Remarks}
+\index{connection!history}
+
+The notion of parallel transport was introduced by Levi-Civita (1917) for
+Riemannian manifolds and generalized to fibre bundles by Ehresmann (1950).
+Chern's intrinsic proof of the Gauss--Bonnet formula (1944) demonstrated
+that the curvature of a connection encodes the topology of the bundle.
+
+In the physicist's language (Wu--Yang dictionary, 1975), connections are
+gauge potentials, curvature is field strength, parallel transport is the
+non-integrable phase factor, and holonomy around a loop is the Wilson loop.
+The Aharonov--Bohm effect (1959) --- a quantum-mechanical phase shift
+caused by a gauge potential in a region with zero field strength ---
+is mathematically the statement that flat connections on non-simply-connected
+spaces can have nontrivial holonomy.

@@ -1,0 +1,155 @@
+% leanstyle.tex — Lean 4 listing configuration
+% Syntax highlighting for Lean 4 code blocks
+
+\lstdefinelanguage{Lean4}{
+  morekeywords=[1]{
+    def, theorem, lemma, example, abbrev, noncomputable,
+    structure, class, instance, extends, where, deriving,
+    inductive, namespace, section, end, open, variable,
+    import, universe, axiom, opaque, private, protected,
+    mutual, partial, unsafe, macro, syntax, elab,
+    attribute, set_option, in, let, have, show, suffices,
+    calc, match, with, do, return, if, then, else, for,
+    unless, try, catch, finally, throw, fun, assume
+  },
+  morekeywords=[2]{
+    Prop, Type, Sort, Bool, Nat, Int, Float, String, Unit,
+    True, False, And, Or, Not, Iff, Exists, Sigma,
+    Option, List, Array, IO, Fin, Decidable
+  },
+  morekeywords=[3]{
+    rfl, rfl, trivial, exact, apply, intro, intros,
+    constructor, cases, induction, simp, ring, omega,
+    linarith, norm_num, decide, assumption, contradiction,
+    exfalso, congr, ext, funext, rw, rewrite, conv,
+    change, specialize, obtain, rcases, rintro,
+    simp_all, aesop, tauto, by
+  },
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+  morestring=[b]',
+  literate=
+    {α}{{\ensuremath{\alpha}}}1
+    {β}{{\ensuremath{\beta}}}1
+    {γ}{{\ensuremath{\gamma}}}1
+    {δ}{{\ensuremath{\delta}}}1
+    {ε}{{\ensuremath{\varepsilon}}}1
+    {η}{{\ensuremath{\eta}}}1
+    {θ}{{\ensuremath{\theta}}}1
+    {κ}{{\ensuremath{\kappa}}}1
+    {λ}{{\ensuremath{\lambda}}}1
+    {μ}{{\ensuremath{\mu}}}1
+    {ν}{{\ensuremath{\nu}}}1
+    {π}{{\ensuremath{\pi}}}1
+    {ρ}{{\ensuremath{\rho}}}1
+    {σ}{{\ensuremath{\sigma}}}1
+    {τ}{{\ensuremath{\tau}}}1
+    {φ}{{\ensuremath{\varphi}}}1
+    {ψ}{{\ensuremath{\psi}}}1
+    {ω}{{\ensuremath{\omega}}}1
+    {ι}{{\ensuremath{\iota}}}1
+    {Γ}{{\ensuremath{\Gamma}}}1
+    {Δ}{{\ensuremath{\Delta}}}1
+    {Λ}{{\ensuremath{\Lambda}}}1
+    {Σ}{{\ensuremath{\Sigma}}}1
+    {Ω}{{\ensuremath{\Omega}}}1
+    {→}{{\ensuremath{\rightarrow}}}1
+    {←}{{\ensuremath{\leftarrow}}}1
+    {↔}{{\ensuremath{\leftrightarrow}}}1
+    {⟨}{{\ensuremath{\langle}}}1
+    {⟩}{{\ensuremath{\rangle}}}1
+    {∀}{{\ensuremath{\forall}}}1
+    {∃}{{\ensuremath{\exists}}}1
+    {¬}{{\ensuremath{\lnot}}}1
+    {∧}{{\ensuremath{\land}}}1
+    {∨}{{\ensuremath{\lor}}}1
+    {⊢}{{\ensuremath{\vdash}}}1
+    {≤}{{\ensuremath{\leq}}}1
+    {≥}{{\ensuremath{\geq}}}1
+    {≠}{{\ensuremath{\neq}}}1
+    {≈}{{\ensuremath{\approx}}}1
+    {∈}{{\ensuremath{\in}}}1
+    {∉}{{\ensuremath{\notin}}}1
+    {⊂}{{\ensuremath{\subset}}}1
+    {⊆}{{\ensuremath{\subseteq}}}1
+    {⊃}{{\ensuremath{\supset}}}1
+    {⊇}{{\ensuremath{\supseteq}}}1
+    {∩}{{\ensuremath{\cap}}}1
+    {∪}{{\ensuremath{\cup}}}1
+    {∅}{{\ensuremath{\emptyset}}}1
+    {ℕ}{{\ensuremath{\mathbb{N}}}}1
+    {ℤ}{{\ensuremath{\mathbb{Z}}}}1
+    {ℚ}{{\ensuremath{\mathbb{Q}}}}1
+    {ℝ}{{\ensuremath{\mathbb{R}}}}1
+    {ℂ}{{\ensuremath{\mathbb{C}}}}1
+    {⬝}{{\ensuremath{\cdot}}}1
+    {∘}{{\ensuremath{\circ}}}1
+    {×}{{\ensuremath{\times}}}1
+    {⊕}{{\ensuremath{\oplus}}}1
+    {⊗}{{\ensuremath{\otimes}}}1
+    {∇}{{\ensuremath{\nabla}}}1
+    {∂}{{\ensuremath{\partial}}}1
+    {∫}{{\ensuremath{\int}}}1
+    {∑}{{\ensuremath{\sum}}}1
+    {∏}{{\ensuremath{\prod}}}1
+    {:=}{{:=}}2
+    {⟹}{{\ensuremath{\Longrightarrow}}}1
+    {▸}{{\ensuremath{\blacktriangleright}}}1
+    {₀}{{\ensuremath{_0}}}1
+    {₁}{{\ensuremath{_1}}}1
+    {₂}{{\ensuremath{_2}}}1
+    {₃}{{\ensuremath{_3}}}1
+    {²}{{\ensuremath{^2}}}1
+    {·}{{\ensuremath{\cdot}}}1
+    {𝔤}{{\ensuremath{\mathfrak{g}}}}1
+    {𝔥}{{\ensuremath{\mathfrak{h}}}}1
+    ,
+}
+
+%%% Default Lean style
+\lstdefinestyle{lean}{
+  language=Lean4,
+  basicstyle=\ttfamily\small,
+  keywordstyle=[1]\color{RoyalBlue}\bfseries,
+  keywordstyle=[2]\color{Maroon},
+  keywordstyle=[3]\color{ForestGreen},
+  commentstyle=\color{gray}\itshape,
+  stringstyle=\color{BrickRed},
+  showstringspaces=false,
+  breaklines=true,
+  breakatwhitespace=true,
+  tabsize=2,
+  columns=flexible,
+  keepspaces=true,
+  xleftmargin=4pt,
+  xrightmargin=4pt,
+  frame=none,
+  aboveskip=6pt,
+  belowskip=6pt,
+  numbers=none,
+  extendedchars=true,
+  inputencoding=utf8/latin1,
+}
+
+%%% Set default listing style
+\lstset{style=lean}
+
+%%% Lean code environment: colored box using lstlisting directly
+%%% (avoids tcolorbox listing mechanism which has version compatibility issues)
+\lstnewenvironment{leancode}[1][]
+  {\lstset{style=lean,
+    backgroundcolor=\color{green!5},
+    frame=single,
+    rulecolor=\color{ForestGreen!60},
+    framesep=4pt,
+    xleftmargin=4pt,
+    xrightmargin=4pt,
+    aboveskip=6pt,
+    belowskip=6pt,
+    #1}}
+  {}
+
+%%% Inline Lean code
+\newcommand{\ilean}[1]{\lstinline[style=lean]{#1}}

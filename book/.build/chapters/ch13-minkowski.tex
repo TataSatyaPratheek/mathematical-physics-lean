@@ -1,0 +1,535 @@
+% ch13-minkowski.tex — Minkowski Space
+% Part III: Special Relativity in n Dimensions
+
+\chapter{Minkowski Space}
+\label{ch:minkowski}
+
+\index{Minkowski space}
+\index{special relativity}
+
+\begin{quote}
+\textit{``Henceforth space by itself, and time by itself, are doomed to fade
+away into mere shadows, and only a kind of union of the two will preserve
+an independent reality.''}
+\hfill--- Hermann Minkowski, Cologne (1908)
+\end{quote}
+
+\medskip
+\noindent
+Special relativity begins with a single geometric insight: spacetime is
+not Euclidean.  The arena of physics is not $\mathbb{R}^n$ equipped with
+the Euclidean inner product $\delta_{ij}$, but rather $\mathbb{M}^n$
+equipped with the Minkowski metric $\eta = \diag(-1,+1,\ldots,+1)$, a
+symmetric bilinear form of signature $(1,n-1)$.  The single minus sign
+encodes the distinction between time and space, and every prediction of
+special relativity flows from it.
+
+This chapter develops Minkowski space in arbitrary dimension $n$.  The key
+observation---one that permeates the entire formalization---is that the
+geometry of Minkowski space is \emph{purely algebraic}.  It requires no
+topology, no manifold structure, no calculus.  It lives entirely in the
+world of bilinear forms over ordered fields.  This algebraic character
+is what makes $n$-dimensional formalization natural: nothing in the
+construction depends on $n = 4$.
+
+\leanref{MinkowskiN.lean}{43}
+
+%% ===================================================================
+\section{The Type of Minkowski Space}
+\label{sec:minkowski-type}
+\index{MinkowskiN@\texttt{MinkowskiN}}
+\index{FinVec@\texttt{FinVec}}
+
+In our formalization, $n$-dimensional Minkowski space over an ordered
+field $F$ is simply the type of functions $\mathrm{Fin}\;n \to F$, which
+we have already defined as \lean{FinVec n F} in Chapter~\ref{ch:modules}.
+The type alias makes the physical intent explicit:
+
+\begin{leancode}
+/-- N-dimensional Minkowski space over a field F. -/
+abbrev MinkowskiN (n : Nat) (F : Type u) := FinVec n F
+\end{leancode}
+
+\begin{remark}
+The use of \ilean{abbrev} rather than \ilean{def} is critical.  In Lean~4,
+\ilean{abbrev} creates a \emph{reducible} definition that the instance
+resolution mechanism can see through.  If we used \ilean{def}, then
+\ilean{MinkowskiN n F} would be opaque to the type class system, and
+the module structure inherited from \ilean{FinVec} would not be available.
+This is a recurring theme in our formalization: type aliases must be
+\ilean{abbrev} to participate in algebraic hierarchies.
+\end{remark}
+
+As a special case, the physically relevant 4-dimensional Minkowski space
+is:
+\leanref{Minkowski4.lean}{45}
+
+\begin{leancode}
+/-- 4-dimensional Minkowski space over a field F. -/
+abbrev Minkowski4 (F : Type u) := FinVec 4 F
+\end{leancode}
+
+The relationship is immediate: \ilean{Minkowski4 F} is definitionally
+equal to \ilean{MinkowskiN 4 F}.  Every theorem proved for the general
+$n$-dimensional case applies to $n = 4$ without any additional work.
+
+
+%% ===================================================================
+\section{The Minkowski Metric}
+\label{sec:minkowski-metric}
+\index{Minkowski metric}
+\index{minkowskiMetricN@\texttt{minkowskiMetricN}}
+\index{signature}
+
+The Minkowski metric is a symmetric bilinear form of signature $(1,n-1)$.
+In components:
+\[
+  \eta(v,w) \;=\; -v_0 w_0 + v_1 w_1 + v_2 w_2 + \cdots + v_{n-1} w_{n-1}
+  \;=\; \sum_{i=0}^{n-1} s_i \, v_i \, w_i,
+\]
+where $s_0 = -1$ and $s_i = +1$ for $i \ge 1$.  This is the ``mostly
+plus'' convention, standard in particle physics and in this formalization.
+
+\begin{definition}[Minkowski sign vector]
+\label{def:minkowski-signs}
+\index{minkowskiSignsN@\texttt{minkowskiSignsN}}
+The \emph{Minkowski sign vector} is the function
+$s \colon \mathrm{Fin}\;n \to F$ defined by
+\[
+  s_i = \begin{cases} -1 & \text{if } i = 0, \\ +1 & \text{if } i \ge 1. \end{cases}
+\]
+\end{definition}
+
+\begin{leancode}
+/-- The Minkowski sign vector: (-1, +1, +1, ..., +1). -/
+def minkowskiSignsN (n : Nat) (F : Type u) [OrderedField F]
+    : Fin n -> F :=
+  fun i => if i.val = 0
+    then Ring.neg Semiring.one
+    else Semiring.one
+\end{leancode}
+
+The metric itself is then defined using the diagonal form construction
+from Chapter~\ref{ch:modules}:
+
+\begin{sidebyside}
+\begin{mathbox}
+The Minkowski metric $\eta$ is the diagonal symmetric bilinear form
+\[
+  \eta(v,w) = \sum_{i=0}^{n-1} s_i \, v_i \, w_i.
+\]
+\end{mathbox}
+\end{sidebyside}
+\sidegap
+\begin{sidebyside}
+\begin{leancode}
+noncomputable def minkowskiMetricN
+    (n : Nat) (F : Type u)
+    [OrderedField F]
+    : SymBilinearForm F (MinkowskiN n F) :=
+  diagonalForm (minkowskiSignsN n F)
+\end{leancode}
+\end{sidebyside}
+
+\leanref{MinkowskiN.lean}{56}
+
+The symmetry of the metric is inherited from the general \lean{diagonalForm}
+construction:
+
+\begin{theorem}[Symmetry of the Minkowski metric]
+\label{thm:minkowski-symmetric}
+\index{symmetry!Minkowski metric}
+For all $v, w \in \Mink^n$, $\eta(v,w) = \eta(w,v)$.
+\end{theorem}
+
+\begin{leancode}
+theorem minkowskiN_symmetric (v w : MinkowskiN n F) :
+    (minkowskiMetricN n F).toFun v w =
+    (minkowskiMetricN n F).toFun w v :=
+  (minkowskiMetricN n F).symmetric v w
+\end{leancode}
+
+
+%% ===================================================================
+\section{The Spacetime Interval and Causal Structure}
+\label{sec:interval-causal}
+\index{spacetime interval}
+\index{causal structure}
+\index{light cone}
+
+The spacetime interval of a displacement vector $v$ is the quadratic
+form associated to the Minkowski metric:
+
+\begin{definition}[Spacetime interval]
+\label{def:spacetime-interval}
+\index{spacetimeIntervalN@\texttt{spacetimeIntervalN}}
+The \emph{spacetime interval} of $v \in \Mink^n$ is
+\[
+  \Delta s^2(v) = \eta(v,v) = -v_0^2 + v_1^2 + \cdots + v_{n-1}^2.
+\]
+\end{definition}
+
+\begin{leancode}
+noncomputable def spacetimeIntervalN (n : Nat) {F : Type u}
+    [OrderedField F] (v : MinkowskiN n F) : F :=
+  (minkowskiMetricN n F).toFun v v
+\end{leancode}
+
+The sign of the interval classifies displacement vectors into three
+mutually exclusive causal types, plus the zero vector:
+
+\begin{definition}[Causal classification]
+\label{def:causal-classification}
+\index{timelike}
+\index{spacelike}
+\index{lightlike}
+\index{null vector|see{lightlike}}
+A vector $v \in \Mink^n$ is:
+\begin{itemize}
+  \item \emph{timelike} if $\eta(v,v) < 0$,
+  \item \emph{spacelike} if $\eta(v,v) > 0$,
+  \item \emph{lightlike} (or \emph{null}) if $\eta(v,v) = 0$ and $v \ne 0$.
+\end{itemize}
+\end{definition}
+
+\begin{leancode}
+def IsTimelikeN {n : Nat} {F : Type u} [OrderedField F]
+    (v : MinkowskiN n F) : Prop :=
+  OrderedField.lt (spacetimeIntervalN n v) Semiring.zero
+
+def IsSpacelikeN {n : Nat} {F : Type u} [OrderedField F]
+    (v : MinkowskiN n F) : Prop :=
+  OrderedField.lt Semiring.zero (spacetimeIntervalN n v)
+
+def IsLightlikeN {n : Nat} {F : Type u} [OrderedField F]
+    (v : MinkowskiN n F) : Prop :=
+  spacetimeIntervalN n v = Semiring.zero /\
+  v <> Module.zero (R := F) (M := MinkowskiN n F)
+\end{leancode}
+
+The requirement $v \ne 0$ in the lightlike definition is physically
+essential: a photon is not nothing.  The zero vector has zero interval,
+but it is not lightlike---it represents no displacement at all.
+
+\leanref{MinkowskiN.lean}{83--93}
+
+\begin{theorem}[Causal trichotomy]
+\label{thm:causal-trichotomy}
+\index{trichotomy!causal}
+Every vector $v \in \Mink^n$ is timelike, spacelike, lightlike, or zero.
+These four cases are mutually exclusive and exhaustive.
+\end{theorem}
+
+\begin{leancode}
+theorem classifyN_trichotomy (v : MinkowskiN n F) :
+    IsTimelikeN v \/ IsSpacelikeN v \/ IsLightlikeN v \/
+    v = (fun _ => Semiring.zero : MinkowskiN n F) := by
+  by_cases hv : v = (fun _ => Semiring.zero)
+  . exact Or.inr (Or.inr (Or.inr hv))
+  . cases OrderedField.le_total Semiring.zero
+        (spacetimeIntervalN n v) with
+    | inl h =>
+      by_cases heq : (spacetimeIntervalN n v) = Semiring.zero
+      . exact Or.inr (Or.inr (Or.inl <<heq, hv>>))
+      . exact Or.inr (Or.inl <<h, fun h' => heq h'.symm>>)
+    | inr h =>
+      by_cases heq : (spacetimeIntervalN n v) = Semiring.zero
+      . exact Or.inr (Or.inr (Or.inl <<heq, hv>>))
+      . exact Or.inl <<h, heq>>
+\end{leancode}
+
+The proof structure is clean: it is a case analysis on the trichotomy
+of the ordered field (positive, negative, or zero), combined with a
+case analysis on whether $v$ is the zero vector.  No dimension-specific
+reasoning is needed.
+
+The mutual exclusivity results are also dimension-independent:
+
+\begin{leancode}
+theorem timelikeN_not_spacelikeN (v : MinkowskiN n F) :
+    IsTimelikeN v -> Not (IsSpacelikeN v) := by
+  intro <<h_le, h_ne>> <<h_le', h_ne'>>
+  exact h_ne' (OrderedField.le_antisymm _ _ h_le' h_le)
+
+theorem timelikeN_not_lightlikeN (v : MinkowskiN n F) :
+    IsTimelikeN v -> Not (IsLightlikeN v) :=
+  fun ht hl => ht.2 hl.1
+\end{leancode}
+
+\leanref{MinkowskiN.lean}{96--114}
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[scale=1.2]
+  % Light cone
+  \draw[thick, orange] (-2.5,-2.5) -- (0,0) -- (2.5,2.5);
+  \draw[thick, orange] (2.5,-2.5) -- (0,0) -- (-2.5,2.5);
+  % Fill regions
+  \fill[blue!8] (0,0) -- (-2.5,2.5) -- (0,2.5) -- (2.5,2.5) -- cycle;
+  \fill[blue!8] (0,0) -- (-2.5,-2.5) -- (0,-2.5) -- (2.5,-2.5) -- cycle;
+  \fill[red!6] (0,0) -- (2.5,2.5) -- (2.5,-2.5) -- cycle;
+  \fill[red!6] (0,0) -- (-2.5,2.5) -- (-2.5,-2.5) -- cycle;
+  % Axes
+  \draw[->] (-2.8,0) -- (2.8,0) node[right] {space};
+  \draw[->] (0,-2.8) -- (0,2.8) node[above] {time};
+  % Labels
+  \node[blue!70!black] at (0,1.8) {timelike};
+  \node[blue!70!black] at (0,-1.8) {timelike};
+  \node[red!70!black] at (2.0,0.3) {spacelike};
+  \node[red!70!black] at (-2.0,0.3) {spacelike};
+  \node[orange!80!black] at (1.8,2.2) {lightlike};
+\end{tikzpicture}
+\caption{The light cone in 1+1 dimensions.  The causal classification
+is the same in any dimension $n$: the light cone $\eta(v,v) = 0$ separates
+the timelike interior from the spacelike exterior.}
+\label{fig:light-cone}
+\end{figure}
+
+
+%% ===================================================================
+\section{Time and Space Decomposition}
+\label{sec:time-space-decomposition}
+\index{time component}
+\index{spatial part}
+
+A Minkowski vector can be decomposed into its time component and
+spatial part.  This decomposition requires $n \ge 1$:
+
+\begin{leancode}
+/-- The time component of an n-vector. -/
+def timeComponentN {n : Nat} {F : Type u} [OrderedField F]
+    (v : MinkowskiN n F) (hn : 0 < n) : F :=
+  v <<0, hn>>
+
+/-- The spatial part: components 1 through n-1. -/
+def spatialPartN {n : Nat} {F : Type u} [OrderedField F]
+    (v : MinkowskiN (n + 1) F) : FinVec n F :=
+  fun i => v <<i.val + 1, by omega>>
+\end{leancode}
+
+\leanref{MinkowskiN.lean}{66--73}
+
+In the 4-dimensional specialization, we have the familiar decomposition
+into $(t, \vec{x})$ where $\vec{x} \in F^3$:
+
+\begin{leancode}
+def timeComponent (v : Minkowski4 F) : F := v idx0
+
+def spatialPart (v : Minkowski4 F) : FinVec 3 F :=
+  fun i => v <<i.val + 1, by omega>>
+\end{leancode}
+
+A \emph{pure time vector} $(t, 0, 0, \ldots, 0)$ represents a displacement
+that is purely temporal---no motion through space:
+
+\begin{leancode}
+def pureTimeN {n : Nat} {F : Type u} [OrderedField F]
+    (t : F) (_ : 0 < n) : MinkowskiN n F :=
+  fun i => if i.val = 0 then t else Semiring.zero
+\end{leancode}
+
+In the 4-dimensional case, we can verify that the time component of a
+pure time vector is indeed $t$, and its spatial part vanishes:
+
+\begin{leancode}
+theorem timeComponent_pureTime (t : F) :
+    timeComponent (pureTime t) = t := by
+  unfold timeComponent pureTime; simp [idx0]
+
+theorem spatialPart_pureTime (t : F) :
+    spatialPart (pureTime t) =
+    (fun _ => Semiring.zero : FinVec 3 F) := by
+  unfold spatialPart pureTime
+  funext i
+  simp [idx0]
+\end{leancode}
+
+\leanref{Minkowski4.lean}{137--154}
+
+
+%% ===================================================================
+\section{Properties of the Interval}
+\label{sec:interval-properties}
+\index{interval!properties}
+
+Several properties of the spacetime interval illuminate its physical
+meaning.  First, the zero vector has zero interval---no displacement
+means no spacetime separation:
+
+\begin{theorem}[Zero interval of zero vector]
+\label{thm:interval-zero}
+$\eta(0, 0) = 0$ in any dimension $n$.
+\end{theorem}
+
+\begin{leancode}
+theorem intervalN_zero :
+    spacetimeIntervalN n
+      (fun (_ : Fin n) => (Semiring.zero : F))
+    = Semiring.zero := by
+  unfold spacetimeIntervalN
+  exact (minkowskiMetricN n F).map_zero_left _
+\end{leancode}
+
+Second, reversing a displacement does not change its causal character:
+
+\begin{theorem}[Interval of negation]
+\label{thm:interval-neg}
+\index{interval!negation}
+For all $v \in \Mink^n$, $\eta(-v, -v) = \eta(v, v)$.
+\end{theorem}
+
+\begin{proof}
+Each term in the sum becomes $s_i \cdot (-v_i) \cdot (-v_i) = s_i \cdot v_i \cdot v_i$
+by the identity $(-a)(-b) = ab$.
+\end{proof}
+
+\begin{leancode}
+theorem intervalN_neg (v : MinkowskiN n F) :
+    spacetimeIntervalN n (fun i => Ring.neg (v i)) =
+    spacetimeIntervalN n v := by
+  unfold spacetimeIntervalN minkowskiMetricN
+  apply finSum_congr
+  intro i
+  show Semiring.mul (minkowskiSignsN n F i)
+      (Semiring.mul (Ring.neg (v i)) (Ring.neg (v i))) =
+    Semiring.mul (minkowskiSignsN n F i)
+      (Semiring.mul (v i) (v i))
+  rw [Ring.neg_mul_neg]
+\end{leancode}
+
+\leanref{MinkowskiN.lean}{157--170}
+
+Third, a pure time vector with nonzero time component is timelike.
+Physically: a particle at rest ages but does not move---its worldline
+lies inside the light cone.
+
+\begin{theorem}[Pure time vectors are timelike]
+\label{thm:pure-time-timelike}
+\index{timelike!pure time vector}
+If $t \ne 0$, then $(t, 0, 0, 0)$ is timelike in $\Mink^4$,
+with interval $\eta(v,v) = -t^2$.
+\end{theorem}
+
+\begin{leancode}
+theorem pureTime_timelike (t : F)
+    (ht : t <> Semiring.zero) :
+    IsTimelike (pureTime t) := by
+  unfold IsTimelike
+  constructor
+  . rw [pureTime_interval]
+    exact OrderedField.neg_nonpos_of_nonneg _
+      (OrderedField.square_nonneg t)
+  . rw [pureTime_interval]
+    intro h
+    have h1 : Semiring.mul t t = Semiring.zero := by
+      have := congrArg Ring.neg h
+      rw [Ring.neg_neg, Ring.neg_zero] at this
+      exact this
+    cases IntegralDomain.no_zero_divisors t t h1 with
+    | inl h => exact ht h
+    | inr h => exact ht h
+\end{leancode}
+
+\leanref{Minkowski4.lean}{184--198}
+
+The proof uses two key algebraic facts: $t^2 \ge 0$ in any ordered field
+(so $-t^2 \le 0$), and $t^2 = 0$ implies $t = 0$ in any integral domain.
+Both are dimension-independent.
+
+\begin{theorem}[Lightlike vectors are nonzero]
+\label{thm:lightlike-nonzero}
+\index{lightlike!nonzero}
+Every lightlike vector $v$ satisfies $v \ne 0$.
+\end{theorem}
+
+\begin{leancode}
+theorem lightlikeN_nonzero (v : MinkowskiN n F)
+    (hv : IsLightlikeN v) :
+    v <> fun _ => Semiring.zero :=
+  hv.2
+\end{leancode}
+
+This is immediate from the definition, but the physical content is
+important: a photon carries energy and momentum.  A zero
+four-momentum represents no particle at all.
+
+
+%% ===================================================================
+\section{Minkowski4 as a Special Case}
+\label{sec:minkowski4-specialization}
+\index{Minkowski4@\texttt{Minkowski4}}
+
+The 4-dimensional case $\Mink^4$ is the physically relevant spacetime.
+Since \ilean{Minkowski4 F} is definitionally \ilean{MinkowskiN 4 F},
+every $n$-dimensional theorem specializes immediately.  The 4-dimensional
+file \lean{Minkowski4.lean} provides additional structure specific to
+$n = 4$:
+
+\begin{itemize}
+  \item Named indices \ilean{idx0}, \ilean{idx1}, \ilean{idx2}, \ilean{idx3}
+        for the four standard basis directions.
+  \item Pure space vectors $(0, x_1, x_2, x_3)$ via \ilean{pureSpace}.
+  \item The explicit interval formula
+        $\eta(v,v) = -v_0^2 + v_1^2 + v_2^2 + v_3^2$.
+\end{itemize}
+
+\begin{leancode}
+/-- Construct a pure space vector (0, x1, x2, x3). -/
+def pureSpace (x : FinVec 3 F) : Minkowski4 F :=
+  fun i => if i = idx0 then Semiring.zero
+    else x <<i.val - 1, by omega>>
+
+/-- The time component of pureSpace is zero. -/
+theorem timeComponent_pureSpace (x : FinVec 3 F) :
+    timeComponent (pureSpace x) = Semiring.zero := by
+  unfold timeComponent pureSpace; simp [idx0]
+\end{leancode}
+
+The key insight is architectural: the 4-dimensional theorems are not
+re-proved but \emph{inherited}.  The causal trichotomy, mutual
+exclusivity of causal classes, and symmetry of the metric are all
+instances of the $n$-dimensional theorems.  The 4-dimensional file adds
+only what is specific to four dimensions.
+
+\begin{remark}[Design principle]
+\label{rem:dimension-independence}
+Throughout Part~III, we adopt the convention that the primary development
+occurs in the $n$-dimensional files (\lean{MinkowskiN.lean},
+\lean{LorentzN.lean}, \lean{SpecialRelativityN.lean}), while the
+4-dimensional files (\lean{Minkowski4.lean}, \lean{Lorentz4.lean},
+\lean{SpecialRelativity4.lean}) provide specializations with concrete
+structure.  This mirrors the mathematical reality: the core results of
+special relativity are dimension-independent.
+\end{remark}
+
+
+%% ===================================================================
+
+\medskip
+\noindent\textbf{Historical Remarks.}\index{Minkowski, Hermann}
+\index{Einstein, Albert}
+
+Minkowski space is named after Hermann Minkowski (1864--1909), who
+in his famous 1908 Cologne lecture ``Raum und Zeit'' reinterpreted
+Einstein's 1905 special relativity as geometry in a four-dimensional
+spacetime with the metric $\eta = \diag(-1,+1,+1,+1)$.  Einstein
+initially dismissed Minkowski's geometric reformulation as
+``superfluous learnedness,'' but later recognized it as essential
+for the development of general relativity.
+
+The choice of signature---one minus and $n-1$ plus signs, or vice
+versa---is a convention.  Particle physicists tend to use the
+``mostly plus'' convention $(-,+,+,+)$ that we adopt here, while
+general relativists often prefer the ``mostly minus'' convention
+$(+,-,-,-)$.  The physics is the same; only the signs differ.
+
+The causal structure of Minkowski space---the partition into timelike,
+spacelike, and lightlike vectors---was first clearly articulated by
+Minkowski himself, who introduced the terms \emph{Eigenzeit} (proper
+time) and \emph{Lichtkegel} (light cone).  As our formalization shows,
+this structure is entirely algebraic: it depends only on the sign of
+a quadratic form over an ordered field, not on the dimension of the
+space.  This dimension-independence is not merely a formal curiosity;
+it reflects the deep fact that the causal structure of spacetime is
+determined by the \emph{signature} of the metric, not by the number
+of spatial dimensions.

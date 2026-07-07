@@ -1,0 +1,365 @@
+\chapter{Black Hole Thermodynamics}
+\label{ch:blackhole}
+
+\begin{quote}
+\textit{``Black holes ain't so black.''}
+\hfill --- S.W.\ Hawking, \emph{A Brief History of Time} (1988)
+\end{quote}
+
+\begin{quote}
+\textit{``Not only does God play dice, but He sometimes throws them where they
+cannot be seen.''}
+\hfill --- S.W.\ Hawking (1976), on the information paradox
+\end{quote}
+
+\begin{quote}
+\textit{``If you are out to describe the truth, leave elegance to the tailor.''}
+\hfill --- Ludwig Boltzmann
+\end{quote}
+
+\medskip\noindent
+The four laws of black hole mechanics, discovered by Bardeen, Carter, and
+Hawking (1973), are formally analogous to the four laws of thermodynamics.
+Hawking's discovery of black hole radiation (1975) elevated this analogy
+to an identity: black holes are genuine thermodynamic objects with entropy
+$S = A/4$ and temperature $T = \kappa/(2\pi)$.  This chapter develops the
+four laws, the Bekenstein--Hawking entropy, Hawking radiation, and the
+information paradox.
+\index{black hole thermodynamics}
+
+%% ----------------------------------------------------------------
+\section{Black Hole Structure}
+\label{sec:bh-structure}
+%% ----------------------------------------------------------------
+
+\index{black hole!structure}
+
+\begin{leancode}
+structure BlackHole (M : Type u) (R : Type u) [OrderedField R] where
+  spacetimeMetric : PseudoRiemannianMetric M R
+  lc : LeviCivitaConnection M R spacetimeMetric
+  horizonArea : R
+  surfaceGravity : R
+  angularMomentum : R
+  charge : R
+  mass : R
+  area_positive : OrderedField.lt Semiring.zero horizonArea
+\end{leancode}
+
+\leanref{BlackHoleThermodynamics}{84}
+
+A Schwarzschild solution gives rise to a black hole:
+
+\begin{leancode}
+axiom schwarzschild_is_black_hole
+    (sd : SchwarzschildData M_manifold R) :
+    Exists (fun (bh : BlackHole M_manifold R) =>
+      bh.spacetimeMetric = sd.metric /\
+      bh.mass = sd.mass /\
+      bh.angularMomentum = Semiring.zero /\
+      bh.charge = Semiring.zero)
+\end{leancode}
+
+\leanref{BlackHoleThermodynamics}{353}
+
+%% ----------------------------------------------------------------
+\section{The Zeroth Law}
+\label{sec:zeroth-law}
+%% ----------------------------------------------------------------
+
+\index{zeroth law!black hole mechanics}
+\index{surface gravity}
+
+\begin{theorem}[Zeroth law]
+\label{thm:zeroth-law}
+The surface gravity $\kappa$ is constant over the event horizon of a
+stationary black hole.
+\end{theorem}
+
+This is analogous to the zeroth law of thermodynamics: temperature is
+uniform in thermal equilibrium.
+
+\begin{mathbox}
+$\kappa$ = constant on the horizon (cf.\ $T$ = constant in equilibrium).
+\end{mathbox}
+
+\begin{leanbox}
+\begin{leancode}
+axiom zeroth_law (bh : BlackHole M R)
+    (p q : M)
+    (hp : IsOnEventHorizon bh p)
+    (hq : IsOnEventHorizon bh q) :
+    surfaceGravityAt bh p = surfaceGravityAt bh q
+\end{leancode}
+\end{leanbox}
+
+\leanref{BlackHoleThermodynamics}{126}
+
+%% ----------------------------------------------------------------
+\section{The First Law}
+\label{sec:first-law}
+%% ----------------------------------------------------------------
+
+\index{first law!black hole mechanics}
+
+\begin{theorem}[First law]
+\label{thm:first-law}
+For nearby stationary black hole configurations:
+\[
+\delta M = \frac{\kappa}{8\pi}\,\delta A + \Omega\,\delta J + \Phi\,\delta Q.
+\]
+\end{theorem}
+
+\begin{leancode}
+axiom first_law (bh1 bh2 : BlackHole M R) :
+    let dA := Semiring.add bh2.horizonArea
+      (Ring.neg bh1.horizonArea)
+    let dJ := Semiring.add bh2.angularMomentum
+      (Ring.neg bh1.angularMomentum)
+    let dQ := Semiring.add bh2.charge
+      (Ring.neg bh1.charge)
+    let dM := Semiring.add bh2.mass (Ring.neg bh1.mass)
+    dM = Semiring.add
+      (Semiring.add
+        (Semiring.mul
+          (Semiring.mul bh1.surfaceGravity
+            (Field.field_inv (...)))  -- kappa/8
+          dA)
+        (Semiring.mul (horizonAngularVelocity bh1) dJ))
+      (Semiring.mul (horizonElectricPotential bh1) dQ)
+\end{leancode}
+
+\leanref{BlackHoleThermodynamics}{157}
+
+This mirrors the first law of thermodynamics $dE = TdS + \text{work terms}$,
+with $\kappa/(8\pi) \leftrightarrow T$ and $A \leftrightarrow S$.
+
+%% ----------------------------------------------------------------
+\section{The Second Law (Area Theorem)}
+\label{sec:second-law}
+%% ----------------------------------------------------------------
+
+\index{second law!black hole mechanics}
+\index{area theorem}
+\index{Hawking, S.W.!area theorem}
+
+\begin{theorem}[Hawking's area theorem, 1971]
+\label{thm:area-theorem}
+In any classical process satisfying the null energy condition, the total
+area of event horizons never decreases: $\delta A \geq 0$.
+\end{theorem}
+
+\begin{leancode}
+axiom second_law
+    (evol : ClassicalBHEvolution M R)
+    (h_nec : evol.satisfies_NEC) :
+    OrderedField.le evol.initial.horizonArea
+      evol.final.horizonArea
+\end{leancode}
+
+\leanref{BlackHoleThermodynamics}{213}
+
+This is analogous to the second law of thermodynamics: entropy never
+decreases.
+
+%% ----------------------------------------------------------------
+\section{The Third Law}
+\label{sec:third-law}
+%% ----------------------------------------------------------------
+
+\index{third law!black hole mechanics}
+\index{extremal black hole}
+
+\begin{theorem}[Third law]
+\label{thm:third-law}
+It is impossible to reduce the surface gravity $\kappa$ to zero by any
+finite sequence of operations.
+\end{theorem}
+
+\begin{leancode}
+axiom third_law (proc : FiniteProcess M R)
+    (hkappa : OrderedField.lt Semiring.zero
+      proc.initial.surfaceGravity)
+    (h_finite : proc.isFinite) :
+    OrderedField.lt Semiring.zero proc.final.surfaceGravity
+\end{leancode}
+
+\leanref{BlackHoleThermodynamics}{244}
+
+An extremal black hole ($\kappa = 0$) cannot be formed from a non-extremal
+one in finitely many steps---mirroring the unattainability of absolute
+zero temperature.
+
+%% ----------------------------------------------------------------
+\section{Bekenstein--Hawking Entropy}
+\label{sec:bh-entropy}
+%% ----------------------------------------------------------------
+
+\index{Bekenstein--Hawking entropy}
+\index{Boltzmann entropy}
+
+The Bekenstein--Hawking entropy is $S_{\text{BH}} = A/4$ (in Planck units):
+
+\begin{leancode}
+noncomputable def bekenstein_hawking_entropy
+    (bh : BlackHole M R) : R :=
+  Semiring.mul bh.horizonArea
+    (Field.field_inv
+      (Semiring.add
+        (Semiring.add Semiring.one Semiring.one)
+        (Semiring.add Semiring.one Semiring.one)))  -- A/4
+\end{leancode}
+
+\leanref{BlackHoleThermodynamics}{262}
+
+The deep connection to Boltzmann's statistical mechanics: $S_{\text{BH}} = A/4 = k_B \ln W$,
+where $W = e^{A/4}$ counts quantum gravitational microstates on the horizon.
+
+\begin{leancode}
+axiom boltzmann_bekenstein_bridge (bh : BlackHole M R) :
+    log_microstate_count bh = bekenstein_hawking_entropy bh
+
+axiom entropy_additivity (bh1 bh2 : BlackHole M R) :
+    Semiring.add (log_microstate_count bh1)
+      (log_microstate_count bh2) =
+    Semiring.add (bekenstein_hawking_entropy bh1)
+      (bekenstein_hawking_entropy bh2)
+\end{leancode}
+
+\leanref{BlackHoleThermodynamics}{306}
+
+The entropy is positive for any black hole (since $A > 0$):
+
+\begin{leancode}
+axiom bekenstein_hawking_entropy_pos (bh : BlackHole M R) :
+    OrderedField.lt Semiring.zero
+      (bekenstein_hawking_entropy bh)
+\end{leancode}
+
+%% ----------------------------------------------------------------
+\section{Hawking Temperature and Radiation}
+\label{sec:hawking-radiation}
+%% ----------------------------------------------------------------
+
+\index{Hawking temperature}
+\index{Hawking radiation}
+
+The Hawking temperature is $T_H = \kappa/(2\pi)$, simplified to $T = \kappa/2$
+(absorbing $\pi$ into units):
+
+\begin{leancode}
+noncomputable def hawking_temperature (bh : BlackHole M R) : R :=
+  Semiring.mul bh.surfaceGravity
+    (Field.field_inv
+      (Semiring.add Semiring.one Semiring.one))  -- kappa/2
+\end{leancode}
+
+\leanref{BlackHoleThermodynamics}{335}
+
+A black hole with positive surface gravity radiates thermally:
+
+\begin{leancode}
+axiom hawking_radiation (bh : BlackHole M R)
+    (hkappa : OrderedField.lt Semiring.zero
+      bh.surfaceGravity) :
+    OrderedField.lt Semiring.zero (hawking_temperature bh)
+\end{leancode}
+
+\leanref{BlackHoleThermodynamics}{422}
+
+The luminosity scales as $L \propto 1/M^2$, so smaller black holes
+radiate more intensely:
+
+\begin{leancode}
+noncomputable def hawking_luminosity (bh : BlackHole M R) : R :=
+  Field.field_inv (Semiring.mul bh.mass bh.mass)
+\end{leancode}
+
+%% ----------------------------------------------------------------
+\section{The Generalized Second Law}
+\label{sec:generalized-second}
+%% ----------------------------------------------------------------
+
+\index{generalized second law}
+
+The total entropy (black hole entropy + matter entropy) never decreases:
+
+\begin{leancode}
+axiom generalized_second_law
+    (proc : PhysicalProcess M R)
+    (h_nec : proc.satisfies_NEC) :
+    OrderedField.le
+      (totalEntropy proc.bh_entropy_initial
+        proc.matter_entropy_initial)
+      (totalEntropy proc.bh_entropy_final
+        proc.matter_entropy_final)
+\end{leancode}
+
+\leanref{BlackHoleThermodynamics}{477}
+
+%% ----------------------------------------------------------------
+\section{The Information Paradox}
+\label{sec:information-paradox}
+%% ----------------------------------------------------------------
+
+\index{information paradox}
+\index{unitarity}
+
+If a black hole forms from a pure quantum state and completely evaporates
+into thermal Hawking radiation, a pure state has evolved into a mixed
+state---violating unitarity.
+
+\begin{leancode}
+structure QuantumBHEvolution (R : Type u) [OrderedField R] where
+  initial_entropy : R
+  final_entropy : R
+  initial_pure : initial_entropy = Semiring.zero
+
+axiom information_paradox_dichotomy
+    (evol : QuantumBHEvolution R) :
+    evol.final_entropy = Semiring.zero \/
+    OrderedField.lt Semiring.zero evol.final_entropy
+\end{leancode}
+
+\leanref{BlackHoleThermodynamics}{516}
+
+The resolution---whether unitarity is preserved or violated---remains one
+of the deepest open problems in theoretical physics.
+
+\begin{remark}[The Boltzmann--Bekenstein--Hawking thread]
+\index{Boltzmann, L.}
+\index{Bekenstein, J.D.}
+\index{Strominger, A.}
+\index{Vafa, C.}
+\index{Wheeler, J.A.}
+The logical thread runs:
+Boltzmann (1877, $S = k \ln W$) $\to$
+Bekenstein (1973, $S_{\text{BH}} = A/4$) $\to$
+Hawking (1975, $T_H = \kappa/2\pi$) $\to$
+Strominger--Vafa (1996, microstate counting confirms $S = A/4$).
+Each step deepens the connection between statistical mechanics and
+gravity.  Wheeler's ``it from bit'' doctrine gives the deepest reading:
+the horizon area, measured in Planck units, counts binary degrees of
+freedom---information is the most fundamental quantity in physics.
+\end{remark}
+
+\bigskip\noindent
+The four laws of black hole mechanics, together with Hawking radiation
+and the information paradox, mark the frontier where general relativity
+meets quantum mechanics.  A full resolution will likely require a theory
+of quantum gravity---the subject of the next generation of mathematical
+physics.
+
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{ll}
+\toprule
+\textbf{Thermodynamics} & \textbf{Black Hole Mechanics} \\
+\midrule
+$T$ = constant (equilibrium) & $\kappa$ = constant (horizon) \\
+$dE = T\,dS + \text{work}$ & $dM = \frac{\kappa}{8\pi}\,dA + \Omega\,dJ + \Phi\,dQ$ \\
+$\delta S \geq 0$ & $\delta A \geq 0$ \\
+$T = 0$ unattainable & $\kappa = 0$ unattainable \\
+\bottomrule
+\end{tabular}
+\end{center}

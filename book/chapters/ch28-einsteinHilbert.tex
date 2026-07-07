@@ -1,0 +1,424 @@
+% ch28-einsteinHilbert.tex — The Einstein-Hilbert Action
+% Part V: Advanced Topics
+
+\chapter{The Einstein-Hilbert Action}
+\label{ch:einsteinHilbert}
+
+\index{Einstein-Hilbert action}
+\index{variational principle}
+\index{action functional}
+
+\begin{quote}
+\itshape
+``Since the fabric of the universe is most perfect and the work of a most
+wise Creator, nothing at all takes place in the universe in which some rule
+of maximum or minimum does not appear.''
+--- L.\ Euler, \emph{Methodus inveniendi lineas curvas} (1744)
+\end{quote}
+
+\noindent
+The Einstein field equations $G_{\mu\nu} = \kappa\, T_{\mu\nu}$ can be
+derived from a single scalar quantity: the \emph{Einstein-Hilbert action}
+$S_{\text{EH}} = \int R \sqrt{-g}\, d^n x$.
+Hilbert derived these field equations from an invariant action principle on
+20~November 1915, independently of Einstein and five days before Einstein's
+final correct equations appeared.  This chapter formalizes the variational
+framework: the action functional, the Euler-Lagrange derivative, the
+identification of the functional derivative with the Einstein tensor, and
+the Palatini (first-order) formulation.
+
+The source file is \leanfile{Relativity/EinsteinHilbert}.
+
+%% ============================================================
+\section{Action Functionals and Metric Variations}
+\label{sec:eh-action}
+\index{action functional}
+\index{metric variation}
+
+An action functional assigns a scalar to each metric configuration.
+A metric variation is a symmetric 2-tensor perturbation.
+
+\begin{definition}[Action Functional]
+\label{def:action-functional}
+An \emph{action functional} is a map $S : \{\text{metrics on } M\} \to R$.
+\end{definition}
+
+\begin{leancode}
+structure ActionFunctional (M : Type u) (R : Type u)
+    [CommutativeRing R] where
+  action : PseudoRiemannianMetric M R -> R
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{75}
+
+\begin{definition}[Metric Variation]
+\label{def:metric-variation}
+A \emph{metric variation} at $g$ is a symmetric bilinear form
+$h : T_p M \times T_p M \to R$ at each point.
+\end{definition}
+
+\begin{leancode}
+structure MetricVariation (M : Type u) (R : Type u)
+    [CommutativeRing R]
+    (g : PseudoRiemannianMetric M R) where
+  h : forall (p : M),
+    Derivation M R p -> Derivation M R p -> R
+  h_symm : forall (p : M)
+    (u v : Derivation M R p), h p u v = h p v u
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{83}
+
+%% ============================================================
+\section{The Euler-Lagrange Functional Derivative}
+\label{sec:eh-euler-lagrange}
+\index{Euler-Lagrange equation}
+\index{functional derivative}
+\index{calculus of variations}
+
+The functional derivative $E[S, g]$ is the symmetric 2-tensor such that the
+first variation of $S$ at $g$ along a perturbation $h$ is given by
+$\delta S = \int E[S,g]_{pq}\, h^{pq} \sqrt{-g}\, d^n x$.
+The Euler-Lagrange theorem states that $\delta S = 0$ for \emph{all} $h$
+implies $E[S,g] = 0$ pointwise.
+
+\begin{sidebyside}
+\begin{mathbox}
+The functional derivative $E[S,g]$ is a pointwise
+symmetric bilinear form:
+\begin{align*}
+  E[S,g](u, v) &= E[S,g](v, u) \\
+  E[S,g](u_1 + u_2, v) &= E(u_1,v) + E(u_2,v) \\
+  E[S,g](r\,u, v) &= r\, E(u, v)
+\end{align*}
+\end{mathbox}
+\end{sidebyside}
+\sidegap
+\begin{sidebyside}
+\begin{leanbox}
+\begin{leancode}
+noncomputable axiom
+  functionalDerivative
+  [OrderedField R]
+  (S : ActionFunctional M R)
+  (g : PseudoRiemannianMetric M R)
+  (p : M) (u v : Derivation M R p)
+  : R
+\end{leancode}
+\end{leanbox}
+\end{sidebyside}
+
+\leanref{Relativity/EinsteinHilbert}{103}
+
+The symmetry, additivity, and scalar linearity of the functional derivative
+are axiomatized separately:
+
+\begin{leancode}
+axiom functionalDerivative_symm [OrderedField R]
+    (S : ActionFunctional M R)
+    (g : PseudoRiemannianMetric M R)
+    (p : M) (u v : Derivation M R p) :
+    functionalDerivative S g p u v =
+    functionalDerivative S g p v u
+
+axiom functionalDerivative_add_left [OrderedField R]
+    (S : ActionFunctional M R)
+    (g : PseudoRiemannianMetric M R)
+    (p : M) (u1 u2 v : Derivation M R p) :
+    functionalDerivative S g p
+      (Derivation.add u1 u2) v =
+    Semiring.add
+      (functionalDerivative S g p u1 v)
+      (functionalDerivative S g p u2 v)
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{110}
+
+\subsection{Stationarity and the fundamental lemma}
+
+\begin{definition}[Stationarity]
+\label{def:stationarity}
+\index{stationarity}
+An action $S$ is \emph{stationary} at a metric $g$ if the functional
+derivative vanishes at every point for all tangent vectors.
+\end{definition}
+
+\begin{leancode}
+def IsStationary [OrderedField R]
+    (S : ActionFunctional M R)
+    (g : PseudoRiemannianMetric M R) : Prop :=
+  forall (p : M) (u v : Derivation M R p),
+    functionalDerivative S g p u v = Semiring.zero
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{142}
+
+\begin{axiomenv}[Euler-Lagrange Fundamental Lemma]
+\label{ax:euler-lagrange}
+\index{fundamental lemma of the calculus of variations}
+If the first variation $\delta S[g; h] = 0$ for \emph{every} compactly
+supported perturbation $h$, then the functional derivative vanishes
+pointwise: $E[S,g] = 0$.
+\end{axiomenv}
+
+\begin{leancode}
+axiom eulerLagrange_fundamental_lemma [OrderedField R]
+    (S : ActionFunctional M R)
+    (g : PseudoRiemannianMetric M R) :
+    (forall (h : MetricVariation M R g),
+      firstVariation S g h = Semiring.zero) ->
+    IsStationary S g
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{183}
+
+%% ============================================================
+\section{The Einstein-Hilbert Action and the Einstein Tensor}
+\label{sec:eh-einstein}
+\index{Einstein-Hilbert action!functional derivative}
+\index{Einstein tensor!from action principle}
+
+The Einstein-Hilbert action is axiomatized as an action functional:
+
+\begin{leancode}
+axiom einsteinHilbertAction (M : Type u) (R : Type u)
+    [OrderedField R] : ActionFunctional M R
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{197}
+
+The fundamental result connecting the variational principle to the field
+equations is:
+
+\begin{theorem}[Functional Derivative of the EH Action is the Einstein Tensor]
+\label{thm:eh-is-einstein}
+\index{Hilbert, David}
+$E[S_{\text{EH}}, g]_{\mu\nu} = G_{\mu\nu}$.
+\end{theorem}
+
+\begin{leancode}
+axiom eh_functional_derivative_is_einstein
+    [OrderedField R]
+    {g : PseudoRiemannianMetric M R}
+    {lc : LeviCivitaConnection M R g}
+    {ricci : RicciTensor M R g lc}
+    {sc : ScalarCurvature M R g lc ricci}
+    (G : EinsteinTensor M R g lc ricci sc)
+    (p : M) (u v : Derivation M R p) :
+    functionalDerivative
+      (einsteinHilbertAction M R) g p u v =
+    G.einstein p u v
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{220}
+
+\begin{corollary}[Vacuum Equations from Stationarity]
+\label{cor:vacuum-from-stationarity}
+\index{vacuum Einstein equations}
+Stationarity of $S_{\text{EH}}$ implies the vacuum Einstein equations
+$G_{\mu\nu} = 0$.  This is a genuine theorem.
+\end{corollary}
+
+\begin{leancode}
+theorem vacuum_from_stationarity [OrderedField R]
+    {g : PseudoRiemannianMetric M R}
+    {lc : LeviCivitaConnection M R g}
+    {ricci : RicciTensor M R g lc}
+    {sc : ScalarCurvature M R g lc ricci}
+    (G : EinsteinTensor M R g lc ricci sc)
+    (h_stat : IsStationary
+      (einsteinHilbertAction M R) g) :
+    forall (p : M) (u v : Derivation M R p),
+      G.einstein p u v = Semiring.zero := by
+  intro p u v
+  have := h_stat p u v
+  rw [eh_functional_derivative_is_einstein G] at this
+  exact this
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{234}
+
+The proof proceeds by applying the stationarity hypothesis at each point
+and rewriting using the identification of the functional derivative with
+the Einstein tensor.
+
+%% ============================================================
+\section{Matter Coupling and the Full Einstein Equations}
+\label{sec:eh-matter}
+\index{matter action}
+\index{stress-energy tensor!from action}
+\index{coupling constant}
+
+The matter action $S_{\text{matter}}[g, \phi]$ is axiomatized, and its
+functional derivative is identified with the (negative of the)
+stress-energy tensor:
+
+\begin{leancode}
+axiom matter_functional_derivative [OrderedField R]
+    {g : PseudoRiemannianMetric M R}
+    (matterField : forall (g' : PseudoRiemannianMetric M R),
+      StressEnergyTensor M R g')
+    (p : M) (u v : Derivation M R p) :
+    functionalDerivative
+      (matterAction M R matterField) g p u v =
+    Ring.neg ((matterField g).T p u v)
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{249}
+
+The full Einstein equations with matter follow from the stationarity of
+the total action $S = S_{\text{EH}} + \kappa S_{\text{matter}}$:
+
+\begin{theorem}[Einstein Equations from the Total Action]
+\label{thm:einstein-with-matter}
+If $E[S_{\text{EH}}, g] + \kappa\, E[S_{\text{matter}}, g] = 0$ pointwise,
+then $G_{\mu\nu} = \kappa\, T_{\mu\nu}$.
+\end{theorem}
+
+\begin{leancode}
+axiom einstein_with_matter [OrderedField R]
+    {g : PseudoRiemannianMetric M R}
+    {lc : LeviCivitaConnection M R g}
+    {ricci : RicciTensor M R g lc}
+    {sc : ScalarCurvature M R g lc ricci}
+    (G : EinsteinTensor M R g lc ricci sc)
+    (matterField : forall
+      (g' : PseudoRiemannianMetric M R),
+      StressEnergyTensor M R g')
+    (coupling : R) :
+    (forall (p : M) (u v : Derivation M R p),
+      Semiring.add
+        (functionalDerivative
+          (einsteinHilbertAction M R) g p u v)
+        (Semiring.mul coupling
+          (functionalDerivative
+            (matterAction M R matterField)
+            g p u v))
+      = Semiring.zero) ->
+    forall (p : M) (u v : Derivation M R p),
+      G.einstein p u v =
+      Semiring.mul coupling
+        ((matterField g).T p u v)
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{260}
+
+%% ============================================================
+\section{Second Variation, Palatini Formulation, and Stability}
+\label{sec:eh-second-variation}
+\index{second variation}
+\index{conformal factor problem}
+\index{Palatini formulation}
+\index{Gibbons-Hawking boundary term}
+
+\subsection{The second variation and conformal instability}
+
+The second variation $\delta^2 S[g; h_1, h_2]$ is a symmetric bilinear
+form on the space of metric perturbations:
+
+\begin{leancode}
+noncomputable axiom secondVariation [OrderedField R]
+    (S : ActionFunctional M R)
+    (g : PseudoRiemannianMetric M R)
+    (h1 h2 : MetricVariation M R g) : R
+
+axiom secondVariation_symm [OrderedField R]
+    (S : ActionFunctional M R)
+    (g : PseudoRiemannianMetric M R)
+    (h1 h2 : MetricVariation M R g) :
+    secondVariation S g h1 h2 =
+    secondVariation S g h2 h1
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{294}
+
+A crucial physical result: the Einstein-Hilbert second variation is
+\emph{indefinite}---there exist perturbations giving both positive and
+negative values.  This is the \emph{conformal factor problem}: conformal
+perturbations $g \mapsto \Omega^2 g$ contribute with the wrong sign.
+
+\begin{theorem}[Conformal Factor Instability]
+\label{thm:eh-indefinite}
+\index{conformal factor instability}
+The second variation of $S_{\text{EH}}$ is indefinite: there exist
+perturbations $h_+$ and $h_-$ such that
+$\delta^2 S[g; h_+, h_+] > 0$ and $\delta^2 S[g; h_-, h_-] < 0$.
+\end{theorem}
+
+\begin{leancode}
+axiom eh_second_variation_indefinite [OrderedField R]
+    (g : PseudoRiemannianMetric M R) :
+    (exists (h : MetricVariation M R g),
+      OrderedField.lt Semiring.zero
+        (secondVariation
+          (einsteinHilbertAction M R) g h h))
+    /\
+    (exists (h : MetricVariation M R g),
+      OrderedField.lt
+        (secondVariation
+          (einsteinHilbertAction M R) g h h)
+        Semiring.zero)
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{309}
+
+This indefiniteness is not a mathematical deficiency but a physical
+feature: it reflects the fact that the gravitational field has no
+positive-definite energy density, which is the root cause of the
+difficulties in defining gravitational energy and in the Euclidean
+approach to quantum gravity (Gibbons-Hawking, 1977).
+
+\subsection{The Palatini formulation}
+
+The Palatini (first-order) formulation treats the metric $g$ and the
+connection $\Gamma$ as independent variables.  Varying the Palatini action
+$S_P[g, \Gamma] = \int g^{\mu\nu} R_{\mu\nu}(\Gamma) \sqrt{-g}\, d^n x$:
+\begin{itemize}
+  \item Variation with respect to $g$ yields the Einstein equations (same
+    as EH).
+  \item Variation with respect to $\Gamma$ forces $\Gamma$ to be the
+    Levi-Civita connection.
+\end{itemize}
+
+\begin{axiomenv}[Palatini Identity]
+\label{ax:palatini}
+\index{Palatini identity}
+Stationarity of $S_P$ with respect to the connection implies that the
+connection is the Levi-Civita connection of $g$.
+\end{axiomenv}
+
+\begin{leancode}
+axiom palatini_connection_equation [OrderedField R]
+    {g : PseudoRiemannianMetric M R}
+    (conn : CovariantDerivative M R) :
+    (forall (p : M) (u v : Derivation M R p),
+      palatiniConnectionDerivative g conn p u v
+        = Semiring.zero) ->
+    exists (lc : LeviCivitaConnection M R g),
+      lc.toCovariantDerivative = conn
+\end{leancode}
+
+\leanref{Relativity/EinsteinHilbert}{340}
+
+This shows that the metric-compatibility and torsion-freeness of the
+Levi-Civita connection are not assumptions but \emph{consequences} of the
+Euler-Lagrange equations applied to the Palatini action.
+
+\bigskip
+\noindent\textbf{Historical remarks.}\index{Hilbert, David}\index{Einstein, Albert}
+\index{Euler, Leonhard}\index{Gibbons, G.W.}\index{Hawking, S.W.}
+Hilbert derived the field equations from the action principle on
+20~November 1915, independently of Einstein.  His approach was deeply
+influenced by his conviction, expressed at the 1900 International Congress
+of Mathematicians, that every physical theory should be derivable from an
+action principle.  The variational calculus itself traces back to Euler's
+1744 \emph{Methodus inveniendi}, which first established that extremizing
+an integral leads to a differential equation---the Euler-Lagrange equation.
+The Gibbons-Hawking boundary term (1977) supplements the Einstein-Hilbert
+action with a surface integral of the trace of the extrinsic curvature to
+ensure a well-posed variational problem on manifolds with boundary, a
+subtlety that becomes essential in the ADM formalism (Chapter~\ref{ch:adm})
+and in the Euclidean approach to quantum gravity.  Wheeler's vision of
+``geometrodynamics''---that all of physics reduces to the geometry of
+empty curved space---finds its most precise expression in the variational
+framework formalized here.

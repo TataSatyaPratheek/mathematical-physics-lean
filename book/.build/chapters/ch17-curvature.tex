@@ -1,0 +1,334 @@
+\chapter{Curvature and the Weyl Tensor}
+\label{ch:curvature}
+
+\begin{quote}
+\textit{``The boundary of a boundary is zero.''}
+\hfill --- J.A.\ Wheeler, in Misner, Thorne, Wheeler, \emph{Gravitation} (1973)
+\end{quote}
+
+\begin{quote}
+\textit{``If only I had the theorems! Then I should find the proofs easily enough.''}
+\hfill --- Bernhard Riemann (attributed)
+\end{quote}
+
+\medskip\noindent
+The Riemann curvature tensor is the fundamental invariant of a
+pseudo-Riemannian manifold.  It measures the failure of covariant
+derivatives to commute---equivalently, the failure of parallel transport
+around closed loops to return a vector to its original position.
+This chapter develops the Riemann tensor, its contractions (Ricci tensor,
+scalar curvature), its trace-free part (the Weyl tensor), and the
+Bianchi identities that constrain these objects.  The dimension-dependent
+behavior of curvature, which will reach its climax in Chapter~\ref{ch:dimension},
+begins to emerge here.
+\index{Riemann curvature tensor}
+
+%% ----------------------------------------------------------------
+\section{The Riemann Curvature Tensor}
+\label{sec:riemann-tensor}
+%% ----------------------------------------------------------------
+
+\index{Riemann tensor!definition}
+
+\begin{definition}[Riemann curvature endomorphism]
+\label{def:riemann}
+The \emph{Riemann curvature endomorphism} of a connection $\nabla$ is:
+\[
+R(X,Y)Z = \nabla_X \nabla_Y Z - \nabla_Y \nabla_X Z - \nabla_{[X,Y]} Z.
+\]
+\end{definition}
+
+\begin{mathbox}
+$R(X,Y)Z = \nabla_X \nabla_Y Z - \nabla_Y \nabla_X Z - \nabla_{[X,Y]} Z$
+measures the failure of second covariant derivatives to commute.
+\end{mathbox}
+
+\begin{leanbox}
+\begin{leancode}
+noncomputable def riemannCurvature
+    (conn : CovariantDerivative M R)
+    (X Y Z : VectorField M R) : VectorField M R :=
+  vadd (vadd (conn.nabla X (conn.nabla Y Z))
+             (vneg (conn.nabla Y (conn.nabla X Z))))
+       (vneg (conn.nabla (lieBracket X Y) Z))
+\end{leancode}
+\end{leanbox}
+
+\leanref{Curvature}{67}
+
+The Riemann tensor has several fundamental symmetries:
+
+\begin{theorem}[Symmetries of the Riemann tensor]
+\label{thm:riemann-sym}
+\index{Riemann tensor!symmetries}
+For the Levi-Civita connection:
+\begin{enumerate}[label=(\roman*)]
+  \item \textbf{Antisymmetry:} $R(X,Y)Z = -R(Y,X)Z$.
+  \item \textbf{Tensoriality:} $R(fX,Y)Z = R(X,fY)Z = R(X,Y)(fZ) = f\,R(X,Y)Z$.
+  \item \textbf{Metric antisymmetry:} $g(R(X,Y)Z,W) = -g(R(X,Y)W,Z)$.
+  \item \textbf{Pair symmetry:} $g(R(X,Y)Z,W) = g(R(Z,W)X,Y)$.
+\end{enumerate}
+\end{theorem}
+
+\begin{leancode}
+-- Antisymmetry
+axiom antisymmetric (conn : CovariantDerivative M R)
+    (X Y Z : VectorField M R) (p : M) (f : FunAlg M R) :
+    ((riemannCurvature conn X Y Z).at_point p).toFun f =
+    Ring.neg (((riemannCurvature conn Y X Z).at_point p).toFun f)
+
+-- Pair symmetry of the metric Riemann tensor
+axiom metric_riemann_pair_symm
+    (lc : LeviCivitaConnection M R g)
+    (X Y Z W : VectorField M R) (p : M) :
+    metricRiemann lc X Y Z W p = metricRiemann lc Z W X Y p
+\end{leancode}
+
+The \emph{metric Riemann tensor}\index{metric Riemann tensor} $R(X,Y,Z,W) = g(R(X,Y)Z,W)$
+is the fully covariant version:
+
+\begin{leancode}
+noncomputable def metricRiemann
+    (lc : LeviCivitaConnection M R g)
+    (X Y Z W : VectorField M R) (p : M) : R :=
+  g.inner p ((riemannCurvature lc.toCovariantDerivative X Y Z).at_point p)
+    (W.at_point p)
+\end{leancode}
+
+%% ----------------------------------------------------------------
+\section{Bianchi Identities}
+\label{sec:bianchi}
+%% ----------------------------------------------------------------
+
+\index{Bianchi identity!first (algebraic)}
+\index{Bianchi identity!second (differential)}
+
+The two Bianchi identities are manifestations of Wheeler's principle
+``the boundary of a boundary is zero.''
+
+\begin{theorem}[First Bianchi identity]
+\label{thm:first-bianchi}
+For a torsion-free connection:
+$R(X,Y)Z + R(Y,Z)X + R(Z,X)Y = 0$.
+\end{theorem}
+
+\begin{leancode}
+axiom first_bianchi (lc : LeviCivitaConnection M R g)
+    (X Y Z : VectorField M R) (p : M) (f : FunAlg M R) :
+    Semiring.add
+      (Semiring.add
+        (((riemannCurvature lc.toCovariantDerivative X Y Z).at_point p).toFun f)
+        (((riemannCurvature lc.toCovariantDerivative Y Z X).at_point p).toFun f))
+      (((riemannCurvature lc.toCovariantDerivative Z X Y).at_point p).toFun f) =
+    Semiring.zero
+\end{leancode}
+
+\leanref{Curvature}{116}
+
+\begin{theorem}[Second Bianchi identity]
+\label{thm:second-bianchi}
+\[
+(\nabla_X R)(Y,Z)W + (\nabla_Y R)(Z,X)W + (\nabla_Z R)(X,Y)W = 0,
+\]
+where $(\nabla_X R)(Y,Z)W = \nabla_X(R(Y,Z)W) - R(\nabla_X Y, Z)W
+- R(Y, \nabla_X Z)W - R(Y,Z)(\nabla_X W)$.
+\end{theorem}
+
+\begin{leancode}
+axiom second_bianchi (lc : LeviCivitaConnection M R g)
+    (X Y Z W : VectorField M R) (p : M) (f : FunAlg M R) :
+    Semiring.add
+      (Semiring.add
+        (((covDerivRiemann lc X Y Z W).at_point p).toFun f)
+        (((covDerivRiemann lc Y Z X W).at_point p).toFun f))
+      (((covDerivRiemann lc Z X Y W).at_point p).toFun f) =
+    Semiring.zero
+\end{leancode}
+
+\leanref{Curvature}{177}
+
+%% ----------------------------------------------------------------
+\section{Ricci Tensor and Scalar Curvature}
+\label{sec:ricci-scalar}
+%% ----------------------------------------------------------------
+
+\index{Ricci tensor}
+\index{scalar curvature}
+
+The Riemann tensor is a $(1,3)$-tensor.  Contracting over the first and
+third indices gives the Ricci tensor, a symmetric $(0,2)$-tensor.
+Further contracting with the inverse metric gives the scalar curvature.
+
+\begin{definition}[Ricci tensor and scalar curvature]
+\label{def:ricci-scalar}
+\begin{align}
+\Ric(X,Y) &= \tr(Z \mapsto R(Z,X)Y), \\
+S &= g^{ij}\Ric_{ij} = \tr(\Ric).
+\end{align}
+\end{definition}
+
+\begin{leancode}
+structure RicciTensor (M : Type u) (R : Type u) [CommutativeRing R]
+    (g : PseudoRiemannianMetric M R)
+    (lc : LeviCivitaConnection M R g) where
+  ric : forall (p : M), Derivation M R p -> Derivation M R p -> R
+  ric_symm : forall (p : M) (u v : Derivation M R p),
+    ric p u v = ric p v u
+  ric_add_left : forall (p : M) (u1 u2 v : Derivation M R p),
+    ric p (Derivation.add u1 u2) v =
+    Semiring.add (ric p u1 v) (ric p u2 v)
+  ric_smul_left : forall (p : M) (r : R) (u v : Derivation M R p),
+    ric p (Derivation.smul r u) v = Semiring.mul r (ric p u v)
+
+structure ScalarCurvature (M : Type u) (R : Type u) [CommutativeRing R]
+    (g : PseudoRiemannianMetric M R)
+    (lc : LeviCivitaConnection M R g)
+    (ricci : RicciTensor M R g lc) where
+  scalar : M -> R
+\end{leancode}
+
+\leanref{Curvature}{194}
+
+%% ----------------------------------------------------------------
+\section{The Weyl Tensor}
+\label{sec:weyl-tensor}
+%% ----------------------------------------------------------------
+
+\index{Weyl tensor}
+\index{Weyl tensor!definition}
+
+The Riemann tensor can be decomposed into three parts: the Weyl tensor
+(trace-free, conformally invariant), the Ricci part, and the scalar part.
+In $n$ dimensions:
+\begin{equation}
+\label{eq:riemann-decomp}
+R_{abcd} = W_{abcd} + \frac{2}{n-2}\bigl(g_{a[c}\Ric_{d]b} - g_{b[c}\Ric_{d]a}\bigr)
+  - \frac{2}{(n-1)(n-2)}\,S\,g_{a[c}g_{d]b}.
+\end{equation}
+
+\begin{leancode}
+structure WeylTensor (n : Nat) (M : Type u) (R : Type u) [Field R]
+    (man : PseudoRiemannianManifold n M R)
+    (lc : LeviCivitaConnection M R man.metric)
+    (ricci : RicciTensor M R man.metric lc)
+    (sc : ScalarCurvature M R man.metric lc ricci) where
+  weyl : forall (p : M), Derivation M R p -> Derivation M R p ->
+    Derivation M R p -> Derivation M R p -> R
+  weyl_antisymm_12 : forall (p : M) (u v w x : Derivation M R p),
+    weyl p u v w x = Ring.neg (weyl p v u w x)
+  weyl_antisymm_34 : forall (p : M) (u v w x : Derivation M R p),
+    weyl p u v w x = Ring.neg (weyl p u v x w)
+  weyl_pair_symm : forall (p : M) (u v w x : Derivation M R p),
+    weyl p u v w x = weyl p w x u v
+  weyl_trace_free : forall (p : M) (u v : Derivation M R p),
+    weylTrace n M R man lc ricci sc p u v = Semiring.zero
+\end{leancode}
+
+\leanref{CurvatureN}{74}
+
+%% ----------------------------------------------------------------
+\section{Dimension Counting for Independent Components}
+\label{sec:component-counting}
+%% ----------------------------------------------------------------
+
+\index{curvature!independent components}
+
+The number of independent components of the Riemann tensor in $n$
+dimensions is $\frac{n^2(n^2-1)}{12}$.  The Ricci tensor has
+$\frac{n(n+1)}{2}$ independent components.  The Weyl tensor has
+\[
+\#\Weyl = \frac{n^2(n^2-1)}{12} - \frac{n(n+1)}{2} =
+\frac{n(n+1)(n+2)(n-3)}{12}.
+\]
+
+\begin{center}
+\begin{tabular}{cccc}
+\toprule
+$n$ & $\#\Riem$ & $\#\Ric$ & $\#\Weyl$ \\
+\midrule
+2 & 1 & 3 (but only 1 independent) & 0 \\
+3 & 6 & 6 & 0 \\
+4 & 20 & 10 & 10 \\
+5 & 50 & 15 & 35 \\
+$n$ & $\frac{n^2(n^2-1)}{12}$ & $\frac{n(n+1)}{2}$ &
+  $\frac{n(n+1)(n+2)(n-3)}{12}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The Weyl tensor has zero independent components in $n \leq 3$.  This is
+the root cause of the dimension-dependent behavior of gravity, which we
+will explore in full in Chapter~\ref{ch:dimension}.
+
+%% ----------------------------------------------------------------
+\section{Sectional Curvature and the Theorema Egregium}
+\label{sec:sectional-theorema}
+%% ----------------------------------------------------------------
+
+\index{sectional curvature}
+\index{Theorema Egregium}
+
+The \emph{sectional curvature}\index{sectional curvature!definition}
+of the 2-plane spanned by $X,Y$ is
+\[
+K(X,Y) = \frac{R(X,Y,Y,X)}{g(X,X)g(Y,Y) - g(X,Y)^2}.
+\]
+
+\begin{leancode}
+noncomputable def sectionalCurvature
+    (lc : LeviCivitaConnection M R g)
+    (X Y : VectorField M R) (p : M) : R :=
+  Semiring.mul
+    (RiemannCurvature.metricRiemann lc X Y Y X p)
+    (Field.field_inv
+      (areaElementSq g p (X.at_point p) (Y.at_point p)))
+\end{leancode}
+
+Gauss's \textit{Theorema Egregium} (1827) states that the curvature of
+a surface depends only on its intrinsic metric, not on the embedding.
+We formalize the $n$-dimensional generalization:
+
+\begin{leancode}
+axiom theorema_egregium
+    (g1 g2 : PseudoRiemannianMetric M R)
+    (lc1 : LeviCivitaConnection M R g1)
+    (lc2 : LeviCivitaConnection M R g2)
+    (h_isometric : forall (p : M) (u v : Derivation M R p),
+      g1.inner p u v = g2.inner p u v)
+    (X Y : VectorField M R) (p : M) (f : FunAlg M R) :
+    ((lc1.nabla X Y).at_point p).toFun f =
+    ((lc2.nabla X Y).at_point p).toFun f
+\end{leancode}
+
+\leanref{Curvature}{342}
+
+\begin{remark}[Flatness]
+\index{flat connection}
+A connection is \emph{flat} if its Riemann curvature vanishes identically.
+Flatness implies Ricci-flatness (the Ricci tensor vanishes), since the
+Ricci tensor is a trace of the Riemann tensor.
+
+\begin{leancode}
+def IsFlat (conn : CovariantDerivative M R) : Prop :=
+  forall (X Y Z : VectorField M R) (p : M) (f : FunAlg M R),
+    ((riemannCurvature conn X Y Z).at_point p).toFun f =
+    Semiring.zero
+
+axiom flat_implies_ricci_flat (ricci : RicciTensor M R g lc)
+    (h_flat : IsFlat lc.toCovariantDerivative) :
+    forall (p : M) (u v : Derivation M R p),
+      ricci.ric p u v = Semiring.zero
+\end{leancode}
+\end{remark}
+
+\begin{remark}[Historical note]
+\index{Christoffel, E.B.}
+\index{Ricci-Curbastro, G.}
+Christoffel (1869) developed the algebraic machinery of connection
+coefficients (``Christoffel symbols'') needed to express Riemann's
+curvature in local coordinates.  Ricci and Levi-Civita (1900) systematized
+this into the ``absolute differential calculus,'' the language in which
+Einstein would formulate general relativity.  The Weyl tensor was introduced
+by Hermann Weyl in 1918 in his attempt to unify gravity and
+electromagnetism through conformal geometry.
+\end{remark}

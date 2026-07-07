@@ -1,0 +1,164 @@
+% preamble.tex — Packages, theorem environments, and custom commands
+% Mathematical Physics in Lean 4
+
+%%% Page geometry and fonts
+\usepackage[margin=1in]{geometry}
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+
+%%% Mathematics
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{mathrsfs}       % \mathscr
+\usepackage{stmaryrd}       % \llbracket, \rrbracket
+\usepackage{bm}             % bold math
+
+%%% Graphics and color
+\usepackage{graphicx}
+\usepackage[dvipsnames,svgnames]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning,decorations.pathmorphing,cd}
+\usepackage{tikz-cd}
+
+%%% Code listings
+\usepackage{listings}
+\usepackage{listingsutf8}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+%%% Cross-referencing and bibliography
+\usepackage[colorlinks=true,linkcolor=RoyalBlue,citecolor=ForestGreen,urlcolor=Maroon]{hyperref}
+\usepackage{cleveref}
+\usepackage[sort&compress,numbers]{natbib}
+\bibliographystyle{plainnat}
+
+%%% Miscellaneous
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{marginnote}
+\usepackage{etoolbox}
+\usepackage{imakeidx}
+\makeindex[intoc]
+
+%%% ---------------------------------------------------------------
+%%% Theorem environments
+%%% ---------------------------------------------------------------
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{axiomenv}[theorem]{Axiom}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{exercise}[theorem]{Exercise}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{notation}[theorem]{Notation}
+
+%%% ---------------------------------------------------------------
+%%% Side-by-side math/Lean environment
+%%% ---------------------------------------------------------------
+\newtcolorbox{mathbox}{
+  colback=blue!3,
+  colframe=RoyalBlue!70,
+  fonttitle=\bfseries,
+  title=Mathematics,
+  boxrule=0.5pt,
+  arc=2pt,
+  left=4pt, right=4pt, top=4pt, bottom=4pt,
+  breakable
+}
+
+\newtcolorbox{leanbox}{
+  colback=green!3,
+  colframe=ForestGreen!70,
+  fonttitle=\bfseries,
+  title=Lean~4 Formalization,
+  boxrule=0.5pt,
+  arc=2pt,
+  left=4pt, right=4pt, top=4pt, bottom=4pt,
+  breakable
+}
+
+\newtcolorbox{proofbox}{
+  colback=gray!3,
+  colframe=gray!60,
+  fonttitle=\bfseries,
+  title=Proof sketch,
+  boxrule=0.5pt,
+  arc=2pt,
+  left=4pt, right=4pt, top=4pt, bottom=4pt,
+  breakable
+}
+
+%%% Environment for side-by-side display
+\newenvironment{sidebyside}{%
+  \noindent\begin{minipage}[t]{0.47\textwidth}%
+}{%
+  \end{minipage}%
+}
+\newcommand{\sidegap}{\hfill}
+
+%%% ---------------------------------------------------------------
+%%% Custom commands
+%%% ---------------------------------------------------------------
+
+% Lean reference in margin
+\newcommand{\leanref}[2]{\marginnote{\scriptsize\texttt{#1}:#2}}
+
+% Category / structure names
+\newcommand{\Grp}{\mathrm{Grp}}
+\newcommand{\Ring}{\mathrm{Ring}}
+\newcommand{\Mod}{\mathrm{Mod}}
+\newcommand{\Vect}{\mathrm{Vect}}
+\newcommand{\Man}{\mathrm{Man}}
+\newcommand{\Diff}{\mathrm{Diff}}
+\newcommand{\Top}{\mathrm{Top}}
+\newcommand{\Set}{\mathrm{Set}}
+\newcommand{\Hom}{\mathrm{Hom}}
+\newcommand{\End}{\mathrm{End}}
+\newcommand{\Aut}{\mathrm{Aut}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\Lie}{\mathrm{Lie}}
+\newcommand{\ad}{\mathrm{ad}}
+\newcommand{\Ad}{\mathrm{Ad}}
+\newcommand{\tr}{\mathrm{tr}}
+\newcommand{\Tr}{\mathrm{Tr}}
+\newcommand{\rank}{\mathrm{rank}}
+\newcommand{\sgn}{\mathrm{sgn}}
+\newcommand{\diag}{\mathrm{diag}}
+\newcommand{\Ric}{\mathrm{Ric}}
+\newcommand{\Riem}{\mathrm{Riem}}
+\newcommand{\Weyl}{\mathcal{W}}
+\newcommand{\Ein}{\mathrm{Ein}}
+
+% Physics notation
+\newcommand{\Mink}{\mathbb{M}}
+\newcommand{\Lor}{\mathrm{O}(1,n{-}1)}
+\newcommand{\SOLor}{\mathrm{SO}^+(1,n{-}1)}
+\newcommand{\Poinc}{\mathrm{ISO}(1,n{-}1)}
+\newcommand{\metric}{\mathbf{g}}
+\newcommand{\connection}{\nabla}
+\newcommand{\covD}{\nabla}
+\newcommand{\pd}{\partial}
+\newcommand{\dform}{\mathrm{d}}
+\newcommand{\hodge}{\star}
+
+% Dimension-dependent
+\newcommand{\dimn}{n}
+\newcommand{\dof}[1]{\tfrac{#1(#1-3)}{2}}
+
+% Lean-specific
+\newcommand{\lean}[1]{\texttt{#1}}
+\newcommand{\leanfile}[1]{\texttt{#1.lean}}
+\newcommand{\sorry}{\texttt{sorry}}
+\newcommand{\finSum}{\texttt{finSum}}
+\newcommand{\FinVec}{\texttt{FinVec}}
