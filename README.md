@@ -119,7 +119,8 @@ equations) and **Chapter 19 (dimension)** covering the gravitational-wave thresh
 
 ## Author
 
-**Satya Pratheek Tata** — [github.com/TataSatyaPratheek](https://github.com/TataSatyaPratheek)
+**Satya Pratheek Tata** — [satyapratheek2000@gmail.com](mailto:satyapratheek2000@gmail.com)
+· [github.com/TataSatyaPratheek](https://github.com/TataSatyaPratheek)
 · [LinkedIn](https://linkedin.com/in/satyapratheek-tata)
 
 Personal research project.
